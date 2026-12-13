@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Your Account - Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="auth.css?v=2">
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">Manage your sign-in methods and account security.</p>
+    </header>
+
+    <main class="container">
+        <section class="auth-container account-container">
+            <div class="auth-card">
+                <div class="account-header">
+                    <h2 class="auth-title">Your Account</h2>
+                    <p class="auth-subtitle">Use either email/password or Google to sign in.</p>
+                </div>
+
+                <div id="account-loading" class="account-loading" role="status" aria-live="polite">
+                    Checking your session…
+                </div>
+
+                <div id="account-content" hidden>
+                    <div class="account-identity">
+                        <div class="account-avatar" id="account-avatar" aria-hidden="true">?</div>
+                        <div>
+                            <p class="account-name" id="account-name"></p>
+                            <p class="account-email" id="account-email"></p>
+                            <div class="account-badges">
+                                <span class="account-badge" id="badge-password">Password</span>
+                                <span class="account-badge" id="badge-google">Google</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="account-section">
+                        <h3 class="account-section-title">Password sign-in</h3>
+                        <p class="account-help" id="password-help"></p>
+
+                        <form id="password-form" novalidate>
+                            <div class="form-group" id="current-password-group" hidden>
+                                <label for="current-password">Current password</label>
+                                <input type="password" id="current-password" autocomplete="current-password"
+                                       placeholder="Enter your current password">
+                            </div>
+
+                            <div class="form-group">
+                                <label for="new-password">New password</label>
+                                <input type="password" id="new-password" autocomplete="new-password"
+                                       minlength="8" placeholder="At least 8 characters" required>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="confirm-password">Confirm new password</label>
+                                <input type="password" id="confirm-password" autocomplete="new-password"
+                                       minlength="8" placeholder="Repeat the new password" required>
+                            </div>
+
+                            <p class="auth-error" id="password-error" role="alert" aria-live="polite"></p>
+                            <p class="auth-success" id="password-success" role="status" aria-live="polite"></p>
+
+                            <button class="btn btn-primary btn-full" id="password-btn" type="submit">
+                                Update password
+                            </button>
+                        </form>
+                    </div>
+
+                    <div class="account-actions">
+                        <a class="btn" href="index.html">Back to search</a>
+                        <button class="btn btn-secondary" id="logout-btn" type="button">Logout</button>
+                    </div>
+                </div>
+
+                <div class="auth-form">
+                    <p class="auth-error" id="account-error" role="alert" aria-live="polite" hidden></p>
+                </div>
+            </div>
+
+            <p class="auth-footnote">
+                🔒 A password change signs out your other devices. Your search history stays linked to this account.
+            </p>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p class="privacy">🔒 We never collect Aadhaar numbers, bank details or private documents.</p>
+    </footer>
+
+    <script src="account.js?v=1"></script>
+</body>
+</html>

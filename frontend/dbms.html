@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DBMS Concepts — Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">
+            The database design behind the app: schema, keys, normalization, SQL and security.
+        </p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="index.html">Find Scholarships</a>
+            <a href="browse.html">Browse</a>
+            <a href="analytics.html">Analytics</a>
+            <a href="dbms.html" class="is-active">DBMS Concepts</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+
+        <div class="page-head">
+            <h2 class="page-title">Database concepts used in this project</h2>
+            <p class="page-subtitle">
+                A college DBMS micro-project built on a real MySQL 8.0 schema.
+                Every claim below can be checked in <code>database/schema.sql</code>,
+                <code>database/queries.sql</code> and the running application.
+            </p>
+        </div>
+
+        <div class="doc-layout">
+
+            <aside class="doc-nav" aria-label="On this page">
+                <h2>On this page</h2>
+                <a href="#overview">1. Overview</a>
+                <a href="#er">2. ER diagram</a>
+                <a href="#schema">3. Relational schema</a>
+                <a href="#normalization">4. Normalization</a>
+                <a href="#keys">5. Keys &amp; constraints</a>
+                <a href="#sql">6. SQL in the app</a>
+                <a href="#views">7. Views</a>
+                <a href="#security">8. Security</a>
+                <a href="#import">9. Workbook import</a>
+                <a href="#quality">10. Data quality</a>
+                <a href="#future">11. Future scope</a>
+            </aside>
+
+            <div>
+
+                <!-- ================= OVERVIEW ================= -->
+                <section class="doc-section" id="overview">
+                    <h2>1. Overview</h2>
+                    <p>
+                        The application uses a relational MySQL database called
+                        <code>scholarship_db</code>. The Spring Boot backend reads and
+                        writes it through JDBC/JPA, and the browser only ever sees JSON.
+                        No scholarship is hard-coded in the frontend.
+                    </p>
+                    <p class="callout" id="live-counts">Loading live counts from MySQL…</p>
+
+                    <div class="concept-grid">
+                        <div class="concept-card">
+                            <h4>Database engine</h4>
+                            <p>MySQL 8.0, InnoDB tables, utf8mb4 character set.</p>
+                        </div>
+                        <div class="concept-card">
+                            <h4>Backend</h4>
+                            <p>Java + Spring Boot. JPA for entities, JdbcTemplate for SQL reports.</p>
+                        </div>
+                        <div class="concept-card">
+                            <h4>Frontend</h4>
+                            <p>Plain HTML, CSS and JavaScript. No framework and no CDN dependency.</p>
+                        </div>
+                        <div class="concept-card">
+                            <h4>Source of truth</h4>
+                            <p>The MySQL tables. Workbook imports are one-way ETL, not live links.</p>
+                        </div>
+                    </div>
+
+                    <p style="margin-top:0.8rem;">
+                        Files you can open:
+                        <code>database/schema.sql</code> (final structure),
+                        <code>database/migrate_002_expand_schema.sql</code> (migration),
+                        <code>database/queries.sql</code> (query collection),
+                        <code>database/import_workbook.py</code> (ETL),
+                        <code>docs/er_diagram.svg</code> (diagram).
+                    </p>
+                </section>
+
+                <!-- ================= ER DIAGRAM ================= -->
+                <section class="doc-section" id="er">
+                    <h2>2. Entity Relationship (ER) diagram</h2>
+                    <p>
+                        The diagram shows every table used by the app, the primary keys,
+                        the foreign keys and the three many-to-many junction tables.
+                    </p>
+                    <img class="er-diagram" src="images/er_diagram.svg"
+                         alt="ER diagram showing users, student_searches, education_levels, scholarships, providers, official_sources, categories, admission_routes, scholarship_rules and junction tables with primary and foreign keys">
+
+                    <h3>Relationships in words</h3>
+                    <ul>
+                        <li><strong>providers 1 : N scholarships</strong> — one provider runs many schemes.</li>
+                        <li><strong>official_sources 1 : N scholarships</strong> — each record points to a trusted source.</li>
+                        <li><strong>scholarships M : N education_levels</strong> through <code>scholarship_levels</code>.</li>
+                        <li><strong>scholarships M : N categories</strong> through <code>scholarship_categories</code>.</li>
+                        <li><strong>scholarships M : N admission_routes</strong> through <code>scholarship_admission_routes</code>.</li>
+                        <li><strong>scholarships 1 : N scholarship_rules</strong> — one row per matching condition.</li>
+                        <li><strong>users 1 : N student_searches</strong> — privacy-safe search history.</li>
+                        <li><strong>education_levels 1 : N student_searches</strong> — which level was searched.</li>
+                    </ul>
+                    <p class="callout warn">
+                        KCET and DCET are separate rows in <code>admission_routes</code>.
+                        The schema never treats them as interchangeable; a scheme is linked
+                        only to the route(s) its official source allows.
+                    </p>
+                </section>
+
+                <!-- ================= SCHEMA ================= -->
+                <section class="doc-section" id="schema">
+                    <h2>3. Relational schema</h2>
+                    <div class="table-wrap">
+                        <table class="data-table">
+                            <thead>
+                                <tr>
+                                    <th>Table</th>
+                                    <th>Primary key</th>
+                                    <th>Foreign keys / notes</th>
+                                    <th>Purpose</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr><td><code>users</code></td><td>id</td><td>email UNIQUE</td><td>Student login (local or Google), hashed password.</td></tr>
+                                <tr><td><code>student_searches</code></td><td>search_id</td><td>user_id, education_level_id</td><td>Privacy-safe history: level, state, category, income band, result count.</td></tr>
+                                <tr><td><code>education_levels</code></td><td>id</td><td>code UNIQUE</td><td>17 exact levels, from Class 1 to PG and Other, each with a stage.</td></tr>
+                                <tr><td><code>scholarships</code></td><td>id</td><td>provider_id, source_code</td><td>Main catalogue with dates, amounts, verification status and links.</td></tr>
+                                <tr><td><code>providers</code></td><td>id</td><td>name UNIQUE</td><td>Master list of funding organisations.</td></tr>
+                                <tr><td><code>official_sources</code></td><td>source_code</td><td>—</td><td>Trusted official pages and their caution notes.</td></tr>
+                                <tr><td><code>categories</code></td><td>id</td><td>name UNIQUE</td><td>General, OBC, SC, ST, EWS, Minority, EBC, DNT, Other.</td></tr>
+                                <tr><td><code>admission_routes</code></td><td>id</td><td>code UNIQUE</td><td>KCET, DCET, OTHER, NA.</td></tr>
+                                <tr><td><code>institution_types</code></td><td>id</td><td>code UNIQUE</td><td>Reference list (government, aided, private).</td></tr>
+                                <tr><td><code>states</code></td><td>id</td><td>name UNIQUE</td><td>Reference list of states and union territories.</td></tr>
+                                <tr><td><code>scholarship_levels</code></td><td>(scholarship_id, education_level_id)</td><td>both FK, CASCADE</td><td>Many-to-many link between schemes and levels.</td></tr>
+                                <tr><td><code>scholarship_categories</code></td><td>(scholarship_id, category_id)</td><td>both FK, CASCADE</td><td>Many-to-many link between schemes and categories.</td></tr>
+                                <tr><td><code>scholarship_admission_routes</code></td><td>(scholarship_id, admission_route_id)</td><td>both FK, CASCADE</td><td>Many-to-many link between schemes and routes.</td></tr>
+                                <tr><td><code>scholarship_rules</code></td><td>id</td><td>scholarship_id FK, CASCADE</td><td>Typed matching rules: INCOME, CATEGORY, STATE, MARKS, GENDER, ROUTE, INSTITUTE_TYPE, FRESH_ENTRY, COURSE, QUESTION.</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <h3>Why the junction tables matter</h3>
+                    <p>
+                        A scholarship can cover several classes <em>and</em> several categories
+                        <em>and</em> several routes. Storing those as comma-separated text
+                        would violate first normal form and make filtering unreliable.
+                        The three junction tables store one fact per row with a composite
+                        primary key, so duplicate links are impossible.
+                    </p>
+                </section>
+
+                <!-- ================= NORMALIZATION ================= -->
+                <section class="doc-section" id="normalization">
+                    <h2>4. Normalization (1NF, 2NF, 3NF)</h2>
+
+                    <h3>First Normal Form (1NF)</h3>
+                    <p>
+                        Every column holds one atomic value. Multi-valued facts were moved
+                        out of <code>scholarships</code> into separate rows:
+                    </p>
+                    <ul>
+                        <li>Levels → <code>scholarship_levels</code></li>
+                        <li>Categories → <code>scholarship_categories</code></li>
+                        <li>Admission routes → <code>scholarship_admission_routes</code></li>
+                        <li>Each matching condition → one row in <code>scholarship_rules</code></li>
+                    </ul>
+                    <p>
+                        Display text such as <code>eligible_category_text</code> is kept for
+                        human reading, but filtering uses the normalized link tables.
+                    </p>
+
+                    <h3>Second Normal Form (2NF)</h3>
+                    <p>
+                        A relation is in 2NF when every non-key attribute depends on the
+                        <em>whole</em> primary key, not part of it. The junction tables have
+                        composite keys:
+                    </p>
+                    <div class="code-block">scholarship_levels (scholarship_id, education_level_id)
+scholarship_categories (scholarship_id, category_id)
+scholarship_admission_routes (scholarship_id, admission_route_id)</div>
+                    <p>
+                        These tables contain no descriptive attribute that depends on only
+                        one half of the key, so there is no partial dependency.
+                        <code>scholarship_rules</code> uses a surrogate key <code>id</code>;
+                        every rule attribute depends on that full key.
+                    </p>
+
+                    <h3>Third Normal Form (3NF)</h3>
+                    <p>
+                        A relation is in 3NF when non-key attributes do not depend on other
+                        non-key attributes (no transitive dependency). Lookup data is kept in
+                        its own table:
+                    </p>
+                    <ul>
+                        <li><code>categories.name</code> is stored once per category, not repeated on every scheme.</li>
+                        <li><code>admission_routes.code</code> is stored once; schemes link by id.</li>
+                        <li><code>official_sources.title/url</code> is stored once per source.</li>
+                        <li><code>providers.name</code> is stored once in the master table.</li>
+                    </ul>
+
+                    <h3>Honest note about two denormalized display fields</h3>
+                    <p class="callout warn">
+                        <code>scholarships.provider_name</code> and
+                        <code>scholarships.government_category</code> are deliberately kept
+                        as display/reporting fields. They are refreshed by the import script
+                        and the master link is still <code>provider_id</code>. This avoids a
+                        join on every card while keeping the master data normalized. The
+                        project report documents this trade-off instead of pretending the
+                        table is perfectly normalized.
+                    </p>
+                </section>
+
+                <!-- ================= KEYS & CONSTRAINTS ================= -->
+                <section class="doc-section" id="keys">
+                    <h2>5. Keys and constraints</h2>
+                    <ul>
+                        <li><strong>Primary keys</strong> uniquely identify rows (surrogate ids plus composite keys on junction tables).</li>
+                        <li><strong>Foreign keys</strong> enforce referential integrity. Junction rows and rules use <code>ON DELETE CASCADE</code>; <code>scholarships.provider_id</code> and <code>source_code</code> use <code>ON DELETE SET NULL</code> so a missing master row never silently deletes a scholarship.</li>
+                        <li><strong>UNIQUE</strong> prevents duplicate emails, provider names, category names, route codes and level codes.</li>
+                        <li><strong>NOT NULL</strong> protects required fields such as name, status and verification status.</li>
+                        <li><strong>ENUM</strong> keeps controlled values honest: <code>OPEN / CLOSED / UPCOMING / UNKNOWN</code>, <code>VERIFIED / TO_BE_REVERIFIED / NOT_CONFIRMED / ARCHIVED</code>, rule types and operators.</li>
+                        <li><strong>Indexes</strong> exist on level links, category links, route links, status and verification status for the Browse filters.</li>
+                    </ul>
+                    <p>
+                        Example of the key relationship used by the matcher: a scholarship
+                        with id 1 has many rows in <code>scholarship_rules</code>, but each
+                        rule row points back to exactly one scholarship.
+                    </p>
+                </section>
+
+                <!-- ================= SQL ================= -->
+                <section class="doc-section" id="sql">
+                    <h2>6. SQL features actually used by the app</h2>
+
+                    <h3>JOIN + GROUP_CONCAT (many-to-many display)</h3>
+                    <p>
+                        The Browse API returns one row per scholarship with its levels folded
+                        into a readable string:
+                    </p>
+                    <div class="code-block">SELECT s.id, s.name,
+       GROUP_CONCAT(el.display_name
+           ORDER BY el.sort_order SEPARATOR ', ') AS levels
+FROM scholarships s
+JOIN scholarship_levels sl ON sl.scholarship_id = s.id
+JOIN education_levels   el ON el.id = sl.education_level_id
+WHERE s.status = 'ACTIVE'
+GROUP BY s.id, s.name;</div>
+
+                    <h3>EXISTS subquery (filter without duplicate rows)</h3>
+                    <p>
+                        A filter such as “level = Class 9 and category = OBC” uses
+                        <code>EXISTS</code> so a scheme with several links still appears once:
+                    </p>
+                    <div class="code-block">SELECT DISTINCT s.id, s.name
+FROM scholarships s
+JOIN scholarship_levels sl ON sl.scholarship_id = s.id
+JOIN education_levels   el ON el.id = sl.education_level_id
+WHERE s.status = 'ACTIVE'
+  AND el.code = 'CLASS_9'
+  AND EXISTS (
+        SELECT 1
+        FROM scholarship_categories sc
+        JOIN categories c ON c.id = sc.category_id
+        WHERE sc.scholarship_id = s.id
+          AND c.name = 'OBC'
+      );</div>
+
+                    <h3>Aggregate + CASE (analytics)</h3>
+                    <p>
+                        The Analytics page groups income limits into buckets computed in SQL:
+                    </p>
+                    <div class="code-block">SELECT CASE
+         WHEN income_limit_value IS NULL THEN 'Not stated'
+         WHEN income_limit_value &lt;= 250000 THEN 'Up to 2.5 lakh'
+         WHEN income_limit_value &lt;= 800000 THEN '4.5 - 8 lakh'
+         ELSE 'Above 8 lakh'
+       END AS income_bucket,
+       COUNT(*) AS schemes
+FROM scholarships
+WHERE status = 'ACTIVE'
+GROUP BY income_bucket;</div>
+
+                    <h3>Transactions</h3>
+                    <p>
+                        The workbook import is wrapped in one transaction. If any statement
+                        fails, the whole import is rolled back instead of leaving half the
+                        catalogue changed:
+                    </p>
+                    <div class="code-block">START TRANSACTION;
+-- delete only previously imported rows
+DELETE FROM scholarships
+WHERE record_origin IN ('LEGACY_IMPORT', 'SCHOOL_IMPORT');
+-- ... insert 27 imported records ...
+COMMIT;</div>
+
+                    <h3>Prepared statements and SQL injection</h3>
+                    <p>
+                        User input is never concatenated into SQL. The backend uses
+                        <code>NamedParameterJdbcTemplate</code> with named parameters
+                        (<code>:levelId</code>, <code>:category</code>) and JPA repositories,
+                        so values are sent separately from the SQL text.
+                    </p>
+
+                    <h3>Indexes and EXPLAIN</h3>
+                    <p>
+                        <code>database/queries.sql</code> includes
+                        <code>SHOW INDEX FROM scholarships</code> and an
+                        <code>EXPLAIN ANALYZE</code> for the level filter. Indexes on
+                        <code>scholarship_levels.education_level_id</code>,
+                        <code>scholarships.application_status</code> and
+                        <code>scholarships.verification_status</code> support the common
+                        filters.
+                    </p>
+                </section>
+
+                <!-- ================= VIEWS ================= -->
+                <section class="doc-section" id="views">
+                    <h2>7. Views</h2>
+                    <p>Two views hide repetitive join logic from reporting queries:</p>
+                    <ul>
+                        <li><code>v_scholarship_overview</code> — scholarship + provider + level/category strings.</li>
+                        <li><code>v_active_applications</code> — only active records whose application status is OPEN.</li>
+                    </ul>
+                    <div class="code-block">CREATE OR REPLACE VIEW v_active_applications AS
+SELECT id, name, provider_name, application_open_date,
+       application_deadline, verification_status, last_verified_date
+FROM scholarships
+WHERE status = 'ACTIVE'
+  AND application_status = 'OPEN';</div>
+                    <p>
+                        A view is not a copy of the data. It is a stored query, so it always
+                        reflects the current rows.
+                    </p>
+                </section>
+
+                <!-- ================= SECURITY ================= -->
+                <section class="doc-section" id="security">
+                    <h2>8. Security and privacy</h2>
+                    <ul>
+                        <li><strong>Passwords</strong> are stored as hashes, never plain text. This project uses a SHA-256 hash for the local login; a production system should use BCrypt or Argon2 with a per-user salt.</li>
+                        <li><strong>Google Sign-In</strong> stores the Google account id and email, not a password.</li>
+                        <li><strong>Access control</strong>: the search screen requires a logged-in student in the browser session; the backend only accepts the profile fields it needs.</li>
+                        <li><strong>No sensitive identifiers</strong>: the schema has no Aadhaar, bank account, password or document columns for students.</li>
+                        <li><strong>Search history</strong> stores only level, state, category, gender, income band, marks, route and result count. It is used for analytics, not advertising.</li>
+                        <li><strong>Official links</strong> are validated as complete <code>http(s)</code> URLs before becoming clickable, so a stored value like <code>javascript:</code> is rejected.</li>
+                    </ul>
+                    <p class="callout warn">
+                        The site never claims that a student has been selected. It shows
+                        “potentially eligible” or “needs verification”; the provider makes
+                        the final decision after document checks.
+                    </p>
+                </section>
+
+                <!-- ================= IMPORT ================= -->
+                <section class="doc-section" id="import">
+                    <h2>9. Workbook import (ETL)</h2>
+                    <p>
+                        <code>database/import_workbook.py</code> reads the six sheets of
+                        <code>Scholarship_Eligibility_Finder_Structured_Database.xlsx</code>,
+                        normalizes the values and generates
+                        <code>import_workbook_generated.sql</code>.
+                    </p>
+                    <ol>
+                        <li>Extract: read every sheet and keep the workbook row number.</li>
+                        <li>Transform: map categories, income ceilings, gender, routes, institution type and fresh-entry rules.</li>
+                        <li>Load: run one transaction; imported rows use <code>record_origin = 'LEGACY_IMPORT'</code> or <code>'SCHOOL_IMPORT'</code>.</li>
+                        <li>Protect curated data: the three hand-checked rows (ids 1–3) are set to <code>CURATED</code> before the DELETE, so the import can never delete them.</li>
+                        <li>Verification: every imported row starts as <code>TO_BE_REVERIFIED</code>. The script never marks its own output as VERIFIED.</li>
+                    </ol>
+                    <p>
+                        The import is re-runnable. Duplicate workbook records for Reliance,
+                        NSP CSSS and FFE update the curated rows instead of creating copies.
+                    </p>
+                </section>
+
+                <!-- ================= QUALITY ================= -->
+                <section class="doc-section" id="quality">
+                    <h2>10. Data-quality rules</h2>
+                    <ul>
+                        <li>A blank or unknown value is stored as <code>NULL</code>, which produces “Needs verification” rather than a guessed pass.</li>
+                        <li>Stale <code>OPEN</code> statuses were corrected. A deadline that has already passed is never displayed as open.</li>
+                        <li>The app uses exact level matching. Class 9 does not silently inherit a Class 10-only scheme.</li>
+                        <li>If no record exists for a class, the result is an honest “no matching scholarships” message, not a made-up card.</li>
+                        <li>Official application, information and notification links are stored separately. The application button appears only when the status is OPEN and the URL is valid.</li>
+                    </ul>
+                </section>
+
+                <!-- ================= FUTURE ================= -->
+                <section class="doc-section" id="future">
+                    <h2>11. Future scope (not implemented now)</h2>
+                    <ul>
+                        <li><strong>Verified scholarship recipients and success stories</strong> — a future module where students can opt in to share their experience after receiving a scholarship. This is intentionally <strong>not</strong> part of the current build.</li>
+                        <li>An admin verification workflow with an audit log for each status change.</li>
+                        <li>Email or SMS reminders before a confirmed deadline.</li>
+                        <li>Kannada and Hindi translations of the form and result explanations.</li>
+                        <li>Exporting a shortlist as a PDF checklist of required documents.</li>
+                        <li>Using BCrypt/Argon2 and server-side sessions instead of the project-level token.</li>
+                    </ul>
+                </section>
+
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="site-footer">
+        <p class="privacy">
+            🔒 We never ask for your Aadhaar number, bank details or passwords.
+            Applications always happen on the official provider's website.
+        </p>
+        <p class="disclaimer">
+            This tool shows scholarships you <strong>may</strong> be eligible for.
+            Final eligibility and selection are decided only by the scholarship provider.
+        </p>
+    </footer>
+
+    <script src="dbms.js?v=1"></script>
+</body>
+</html>

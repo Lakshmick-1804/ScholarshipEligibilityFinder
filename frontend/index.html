@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <!-- viewport: makes the page scale correctly on phones -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+
+    <!-- ============================================================
+         HEADER
+         ============================================================ -->
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">
+            Find scholarships you <em>may</em> be eligible for — in 3 simple steps.
+        </p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="index.html" class="is-active">Find Scholarships</a>
+            <a href="browse.html">Browse</a>
+            <a href="analytics.html">Analytics</a>
+            <a href="dbms.html">DBMS Concepts</a>
+        </nav>
+
+    <!-- Progress indicator: shows the student where they are -->
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:1rem;">
+        <ol class="steps" aria-label="Progress" style="flex:1;margin:0;">
+            <li class="step is-active" id="step-1">
+                <span class="step-num">1</span>
+                <span class="step-label">Level</span>
+            </li>
+            <li class="step" id="step-2">
+                <span class="step-num">2</span>
+                <span class="step-label">Details</span>
+            </li>
+            <li class="step" id="step-3">
+                <span class="step-num">3</span>
+                <span class="step-label">Results</span>
+            </li>
+        </ol>
+        <div class="header-account">
+            <span id="user-info" class="header-user"></span>
+            <a id="account-link" class="header-action" href="account.html">Account</a>
+            <button id="logout-btn" class="header-action" type="button">Logout</button>
+        </div>
+    </div>
+    </header>
+
+    <!-- ============================================================
+         MAIN CONTENT
+         ============================================================ -->
+    <main class="container">
+
+        <!-- ---------------- SCREEN 1: education level ---------------- -->
+        <section id="screen-level" class="screen" aria-labelledby="level-heading">
+
+            <h2 id="level-heading" class="screen-title">
+                Which class or education level are you studying in?
+            </h2>
+            <p class="screen-subtitle">
+                Tap one option. We will only ask for the details that matter for your level.
+            </p>
+
+            <!-- Loading / error messages appear here -->
+            <p id="load-status" class="load-status" role="status" aria-live="polite">
+                Loading education levels…
+            </p>
+
+            <!-- The education cards are created by script.js from the database -->
+            <div id="level-grid" class="level-grid" role="group"
+                 aria-label="Education levels"></div>
+
+            <!-- Confirmation + next button -->
+            <div class="actions">
+                <p id="selection-note" class="selection-note" aria-live="polite"></p>
+                <button id="continue-btn" class="btn btn-primary" type="button" disabled>
+                    Continue
+                </button>
+            </div>
+        </section>
+
+        <!-- ---------------- SCREEN 2: details form ---------------- -->
+        <section id="screen-details" class="screen" aria-labelledby="details-heading" hidden>
+
+            <button type="button" class="link-back" id="back-to-levels">
+                ← Change education level
+            </button>
+
+            <h2 id="details-heading" class="screen-title">A few details about you</h2>
+            <p class="screen-subtitle" id="details-subtitle">
+                These details help us match you with the right scholarships.
+            </p>
+
+            <!-- Little chip showing what was chosen on Screen 1 -->
+            <div class="selected-level-wrap">
+                <p class="selected-level" id="selected-level-chip">
+                    <span class="selected-level-label">Selected level</span>
+                    <span class="selected-level-value" id="selected-level-value"></span>
+                </p>
+            </div>
+
+            <!--
+                novalidate = the browser does not show its own pop-up
+                bubbles. We check the fields ourselves in script.js so we
+                can show friendly messages in the page.
+            -->
+            <form id="details-form" class="details-form" novalidate>
+
+                <div class="form-grid">
+
+                    <!-- ---------- State / UT (always shown) ---------- -->
+                    <div class="field" id="field-state">
+                        <label for="state-select">
+                            State / Union Territory <span class="req" aria-hidden="true">*</span>
+                        </label>
+                        <select id="state-select" name="state" required>
+                            <option value="">Loading states…</option>
+                        </select>
+                        <p class="field-error" id="state-error" role="alert"></p>
+                    </div>
+
+                    <!-- ---------- Social category (always shown) ---------- -->
+                    <div class="field" id="field-category">
+                        <label for="category-select">
+                            Social category <span class="req" aria-hidden="true">*</span>
+                        </label>
+                        <select id="category-select" name="category" required>
+                            <option value="">Select your category</option>
+                            <option value="General">General</option>
+                            <option value="OBC">OBC</option>
+                            <option value="SC">SC</option>
+                            <option value="ST">ST</option>
+                            <option value="EWS">EWS</option>
+                            <option value="Minority">Minority</option>
+                            <option value="EBC">EBC</option>
+                            <option value="DNT">DNT</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <p class="field-hint">Many scholarships are reserved for specific categories.</p>
+                        <p class="field-error" id="category-error" role="alert"></p>
+                    </div>
+
+                    <!-- ---------- Income range (always shown) ---------- -->
+                    <div class="field" id="field-income">
+                        <label for="income-select">
+                            Annual family income <span class="req" aria-hidden="true">*</span>
+                        </label>
+                        <select id="income-select" name="income" required>
+                            <option value="">Select a range</option>
+                            <option value="below-1l" data-min="0" data-max="100000">Below ₹1,00,000</option>
+                            <option value="1l-2.5l" data-min="100000" data-max="250000">₹1,00,000 – ₹2,50,000</option>
+                            <option value="2.5l-5l" data-min="250001" data-max="500000">₹2,50,001 – ₹5,00,000</option>
+                            <option value="5l-8l" data-min="500001" data-max="800000">₹5,00,001 – ₹8,00,000</option>
+                            <option value="8l-15l" data-min="800001" data-max="1500000">₹8,00,001 – ₹15,00,000</option>
+                            <option value="above-15l" data-min="1500001" data-max="">Above ₹15,00,000</option>
+                            <option value="unknown" data-min="" data-max="">Prefer not to say</option>
+                        </select>
+                        <p class="field-hint">
+                            We never ask for your exact income. A range is enough to check income limits.
+                        </p>
+                        <p class="field-error" id="income-error" role="alert"></p>
+                    </div>
+
+                    <!-- ---------- Gender (needed for girls-only schemes) ---------- -->
+                    <div class="field" id="field-gender">
+                        <label for="gender-select">Gender</label>
+                        <select id="gender-select" name="gender">
+                            <option value="">Prefer not to say</option>
+                            <option value="Female">Female</option>
+                            <option value="Male">Male</option>
+                            <option value="Other">Other</option>
+                        </select>
+                        <p class="field-hint">A few schemes are open only to girl students.</p>
+                    </div>
+
+                    <!-- ---------- Institution type ---------- -->
+                    <div class="field" id="field-institute-type">
+                        <label for="institute-type-select">School / college type</label>
+                        <select id="institute-type-select" name="instituteType">
+                            <option value="NOT_SURE">Not sure</option>
+                            <option value="GOVERNMENT">Government</option>
+                            <option value="AIDED">Government-aided</option>
+                            <option value="PRIVATE">Private</option>
+                        </select>
+                        <p class="field-hint">Some schemes require a government or aided institution.</p>
+                    </div>
+
+                    <!-- ---------- Marks (hidden for Class 1-8) ---------- -->
+                    <div class="field" id="field-marks" hidden>
+                        <label for="marks-input">Previous class / last exam marks (%)</label>
+                        <input id="marks-input" name="marks" type="number"
+                               min="0" max="100" step="1" inputmode="numeric"
+                               placeholder="e.g. 78" autocomplete="off">
+                        <p class="field-hint">
+                            Leave blank if you are not sure — we will mark those scholarships
+                            as “Needs verification”.
+                        </p>
+                        <p class="field-error" id="marks-error" role="alert"></p>
+                    </div>
+
+                    <!-- ---------- School / college name ---------- -->
+                    <div class="field" id="field-institute" hidden>
+                        <label for="institute-input" id="institute-label">School name (optional)</label>
+                        <input id="institute-input" name="institute" type="text"
+                               maxlength="120" autocomplete="off"
+                               placeholder="e.g. Government High School">
+                    </div>
+
+                    <!-- ---------- Admission route (higher education only) ---------- -->
+                    <div class="field" id="field-admission-route" hidden>
+                        <label for="admission-route-select">Admission route</label>
+                        <select id="admission-route-select" name="admissionRoute">
+                            <option value="NA">Not applicable / not sure</option>
+                            <option value="KCET">KCET (first-year entrance)</option>
+                            <option value="DCET">DCET (lateral entry after diploma)</option>
+                            <option value="OTHER">Other route (management / COMEDK / other)</option>
+                        </select>
+                        <p class="field-hint">
+                            KCET and DCET are <strong>not</strong> interchangeable.
+                            Some schemes cover only first-year KCET entry.
+                        </p>
+                    </div>
+
+                    <!-- ---------- Course name (higher education only) ---------- -->
+                    <div class="field" id="field-course" hidden>
+                        <label for="course-input">Course name (optional)</label>
+                        <input id="course-input" name="course" type="text"
+                               maxlength="120" autocomplete="off"
+                               placeholder="e.g. BSc Computer Science">
+                    </div>
+
+                    <!-- ---------- Branch (higher education only) ---------- -->
+                    <div class="field" id="field-branch" hidden>
+                        <label for="branch-input">Branch / specialisation (optional)</label>
+                        <input id="branch-input" name="branch" type="text"
+                               maxlength="120" autocomplete="off"
+                               placeholder="e.g. Computer Science">
+                    </div>
+
+                    <!-- ---------- Fresh / renewal (higher education only) ---------- -->
+                    <div class="field" id="field-fresh" hidden>
+                        <label for="fresh-select">Applying as</label>
+                        <select id="fresh-select" name="freshOrRenewal">
+                            <option value="">Select</option>
+                            <option value="FRESH">Fresh / first year</option>
+                            <option value="RENEWAL">Renewal / continuing student</option>
+                        </select>
+                    </div>
+
+                    <!-- ---------- Year of study (higher education only) ---------- -->
+                    <div class="field" id="field-year" hidden>
+                        <label for="year-select">Year of study (optional)</label>
+                        <select id="year-select" name="year">
+                            <option value="">Select year</option>
+                            <option value="1st year">1st year</option>
+                            <option value="2nd year">2nd year</option>
+                            <option value="3rd year">3rd year</option>
+                            <option value="4th year">4th year</option>
+                            <option value="5th year">5th year</option>
+                        </select>
+                    </div>
+
+                </div>
+
+                <p class="form-note">
+                    🔒 We never ask for your Aadhaar number, bank details, passwords or address.
+                </p>
+
+                <div class="actions">
+                    <button type="submit" class="btn btn-primary" id="search-btn">
+                        Find scholarships
+                    </button>
+                </div>
+            </form>
+        </section>
+
+        <!-- ---------------- SCREEN 3: results ---------------- -->
+        <section id="screen-results" class="screen" aria-labelledby="results-heading" hidden>
+
+            <button type="button" class="link-back" id="back-to-details">
+                ← Edit my details
+            </button>
+
+            <h2 id="results-heading" class="screen-title">Scholarships for you</h2>
+            <p class="screen-subtitle" id="results-subtitle"></p>
+
+            <p class="results-disclaimer" id="results-disclaimer" hidden>
+                These are scholarships you <strong>may</strong> be eligible for.
+                Final eligibility and selection are decided only by the provider,
+                after they verify your documents.
+            </p>
+
+            <div id="results-content"></div>
+
+            <div class="actions">
+                <button type="button" class="btn btn-secondary" id="start-over">
+                    Start over
+                </button>
+            </div>
+        </section>
+
+        <!-- ============================================================
+             SCHOLARSHIP DETAIL MODAL
+             Opened when the student clicks "View Details" on a card.
+             Closed by the × button, Escape key, or clicking the backdrop.
+             ============================================================ -->
+        <div id="detail-modal" class="modal-backdrop" role="dialog"
+             aria-modal="true" aria-labelledby="modal-title" hidden>
+            <div class="modal-box" tabindex="-1" id="modal-box">
+
+                <header class="modal-header">
+                    <img id="modal-logo" class="modal-logo" src="" alt="" hidden>
+                    <div class="modal-header-text">
+                        <h2 id="modal-title" class="modal-title"></h2>
+                        <p  id="modal-provider" class="modal-provider"></p>
+                    </div>
+                    <button type="button" class="modal-close" id="modal-close"
+                            aria-label="Close details">×</button>
+                </header>
+
+                <div class="modal-body" id="modal-body"></div>
+
+                <footer class="modal-footer" id="modal-footer"></footer>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- ============================================================
+         FOOTER
+         ============================================================ -->
+    <footer class="site-footer">
+        <p class="privacy">
+            🔒 We never ask for your Aadhaar number, bank details or passwords.
+            Applications always happen on the official provider's website.
+        </p>
+        <p class="disclaimer">
+            This tool shows scholarships you <strong>may</strong> be eligible for.
+            Final eligibility and selection are decided only by the scholarship provider.
+        </p>
+    </footer>
+
+    <noscript>
+        <p style="text-align:center;padding:1rem;">
+            This page needs JavaScript to load scholarship data.
+        </p>
+    </noscript>
+
+<script src="script.js?v=8"></script>
+<script>
+    (function () {
+        const token = localStorage.getItem('scholarship_token');
+        if (!token) {
+            window.location.replace('auth.html');
+            return;
+        }
+
+        const userInfo = document.getElementById('user-info');
+        const logoutBtn = document.getElementById('logout-btn');
+
+        async function verifySession() {
+            try {
+                const response = await fetch(`${API_BASE}/auth/me`, {
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+
+                if (!response.ok) {
+                    throw new Error('Session expired');
+                }
+
+                const data = await response.json();
+                if (!data.success || !data.user) {
+                    throw new Error('Session expired');
+                }
+
+                localStorage.setItem('scholarship_user', JSON.stringify(data.user));
+                userInfo.textContent = '👤 ' + data.user.fullName;
+            } catch {
+                localStorage.removeItem('scholarship_user');
+                localStorage.removeItem('scholarship_token');
+                window.location.replace('auth.html');
+            }
+        }
+
+        logoutBtn.addEventListener('click', async () => {
+            logoutBtn.disabled = true;
+            logoutBtn.textContent = 'Signing out…';
+            try {
+                await fetch(`${API_BASE}/auth/logout`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${token}` }
+                });
+            } catch {
+                // Clear the browser session even if the server is unreachable.
+            }
+            localStorage.removeItem('scholarship_user');
+            localStorage.removeItem('scholarship_token');
+            window.location.replace('auth.html');
+        });
+
+        verifySession();
+    })();
+</script>
+</body>
+</html>

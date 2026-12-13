@@ -1,0 +1,35 @@
+# ---------------------------------------------------------------------
+# Local secrets - never commit these
+# ---------------------------------------------------------------------
+backend/src/main/resources/application.properties
+.env
+.env.*
+*.pem
+*.key
+
+# ---------------------------------------------------------------------
+# Runtime logs and temporary files
+# ---------------------------------------------------------------------
+logs/
+*.log
+
+# Full database backups may contain real account data and password hashes.
+# The clean structure-only snapshot remains tracked.
+database/backup/scholarship_db_*.sql
+
+# ---------------------------------------------------------------------
+# Build output and caches
+# ---------------------------------------------------------------------
+backend/target/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# ---------------------------------------------------------------------
+# Editor / operating-system files
+# ---------------------------------------------------------------------
+.vscode/
+.idea/
+*.iml
+Thumbs.db
+.DS_Store

@@ -1,0 +1,188 @@
+/* =====================================================================
+   Scholarship Eligibility Finder - account page
+   File: frontend/account.js
+
+   Lets a Google-only user set a password (so both sign-in methods work)
+   and lets an email/password user change their password. The session token
+   is validated by Spring Boot on every request.
+   ===================================================================== */
+
+const API_BASE = window.SCHOLARSHIP_API_BASE
+    || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+        ? 'http://localhost:8080/api'
+        : `http://${window.location.hostname}:8080/api`);
+
+const USER_KEY = 'scholarship_user';
+const TOKEN_KEY = 'scholarship_token';
+const token = localStorage.getItem(TOKEN_KEY);
+
+const loading = document.getElementById('account-loading');
+const content = document.getElementById('account-content');
+const accountError = document.getElementById('account-error');
+const passwordForm = document.getElementById('password-form');
+const passwordBtn = document.getElementById('password-btn');
+const passwordError = document.getElementById('password-error');
+const passwordSuccess = document.getElementById('password-success');
+const currentGroup = document.getElementById('current-password-group');
+const currentPassword = document.getElementById('current-password');
+const newPassword = document.getElementById('new-password');
+const confirmPassword = document.getElementById('confirm-password');
+const passwordHelp = document.getElementById('password-help');
+const badgePassword = document.getElementById('badge-password');
+const badgeGoogle = document.getElementById('badge-google');
+
+let currentUser = null;
+
+function redirectToLogin() {
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(TOKEN_KEY);
+    window.location.href = 'auth.html';
+}
+
+function showFatal(message) {
+    loading.hidden = true;
+    content.hidden = true;
+    accountError.hidden = false;
+    accountError.textContent = message;
+}
+
+async function api(path, options = {}) {
+    const response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+            ...(options.headers || {})
+        }
+    });
+
+    let data = null;
+    try {
+        data = await response.json();
+    } catch {
+        // ignore non-JSON errors
+    }
+
+    if (response.status === 401) {
+        redirectToLogin();
+        throw new Error('Your session has expired.');
+    }
+
+    if (!response.ok || !data || data.success === false) {
+        throw new Error((data && data.message) || `Request failed (${response.status}).`);
+    }
+    return data;
+}
+
+function updateStoredUser(user) {
+    currentUser = user;
+    localStorage.setItem(USER_KEY, JSON.stringify(user));
+}
+
+function renderUser() {
+    const initials = (currentUser.fullName || '?')
+        .split(/\s+/)
+        .filter(Boolean)
+        .slice(0, 2)
+        .map(part => part[0].toUpperCase())
+        .join('');
+
+    document.getElementById('account-avatar').textContent = initials || '?';
+    document.getElementById('account-name').textContent = currentUser.fullName || 'Student';
+    document.getElementById('account-email').textContent = currentUser.email || '';
+
+    badgePassword.classList.toggle('is-on', Boolean(currentUser.hasPassword));
+    badgePassword.textContent = currentUser.hasPassword ? '✓ Password set' : 'No password yet';
+    badgeGoogle.classList.toggle('is-on', Boolean(currentUser.googleLinked));
+    badgeGoogle.textContent = currentUser.googleLinked ? '✓ Google linked' : 'Google not linked';
+
+    if (currentUser.hasPassword) {
+        currentGroup.hidden = false;
+        currentPassword.required = true;
+        passwordHelp.textContent = 'Enter your current password, then choose a new one.';
+        passwordBtn.textContent = 'Update password';
+    } else {
+        currentGroup.hidden = true;
+        currentPassword.required = false;
+        currentPassword.value = '';
+        passwordHelp.textContent = currentUser.googleLinked
+            ? 'You currently sign in with Google. Set a password to enable email/password sign-in too.'
+            : 'Set a password to enable email/password sign-in.';
+        passwordBtn.textContent = 'Set password';
+    }
+}
+
+async function loadAccount() {
+    if (!token) {
+        redirectToLogin();
+        return;
+    }
+
+    try {
+        const data = await api('/auth/me', { method: 'GET' });
+        updateStoredUser(data.user);
+        loading.hidden = true;
+        content.hidden = false;
+        renderUser();
+    } catch (error) {
+        if (error.message !== 'Your session has expired.') {
+            showFatal('Could not load your account. Is the backend running?');
+        }
+    }
+}
+
+passwordForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    passwordError.textContent = '';
+    passwordSuccess.textContent = '';
+
+    const next = newPassword.value;
+    const confirm = confirmPassword.value;
+
+    if (next.length < 8) {
+        passwordError.textContent = 'Password must be at least 8 characters.';
+        return;
+    }
+    if (next !== confirm) {
+        passwordError.textContent = 'Passwords do not match.';
+        return;
+    }
+    if (currentUser.hasPassword && !currentPassword.value) {
+        passwordError.textContent = 'Enter your current password.';
+        return;
+    }
+
+    passwordBtn.disabled = true;
+    passwordBtn.textContent = currentUser.hasPassword ? 'Updating…' : 'Setting…';
+
+    try {
+        const data = await api('/auth/password', {
+            method: 'POST',
+            body: JSON.stringify({
+                currentPassword: currentUser.hasPassword ? currentPassword.value : null,
+                newPassword: next
+            })
+        });
+
+        updateStoredUser(data.user);
+        renderUser();
+        passwordForm.reset();
+        passwordSuccess.textContent = data.message || 'Password updated successfully.';
+    } catch (error) {
+        passwordError.textContent = error.message || 'Could not update the password.';
+    } finally {
+        passwordBtn.disabled = false;
+        passwordBtn.textContent = currentUser.hasPassword ? 'Update password' : 'Set password';
+    }
+});
+
+document.getElementById('logout-btn').addEventListener('click', async () => {
+    try {
+        await api('/auth/logout', { method: 'POST' });
+    } catch {
+        // Clear the browser session even if the server is unreachable.
+    }
+    redirectToLogin();
+});
+
+loadAccount();

@@ -1,0 +1,242 @@
+[
+    {
+        "Profile":  "Class 1 - Karnataka OBC low income",
+        "Total":  1,
+        "PE":  0,
+        "NV":  1,
+        "NE":  0,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Class 5 - Karnataka SC low income",
+        "Total":  1,
+        "PE":  0,
+        "NV":  1,
+        "NE":  0,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Class 8 - Karnataka ST low income",
+        "Total":  1,
+        "PE":  0,
+        "NV":  1,
+        "NE":  0,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Class 9 - Karnataka OBC 80%",
+        "Total":  4,
+        "PE":  0,
+        "NV":  4,
+        "NE":  0,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NEEDS_VERIFICATION] || National Means-cum-Merit Scholarship Scheme (NMMSS / NMMS) [NEEDS_VERIFICATION] || PM YASASVI – Top Class School Education for OBC, EBC and DNT Students [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Class 10 - Karnataka General 85%",
+        "Total":  4,
+        "PE":  0,
+        "NV":  0,
+        "NE":  4,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NOT_ELIGIBLE]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Pre-Matric [NOT_ELIGIBLE] || National Means-cum-Merit Scholarship Scheme (NMMSS / NMMS) [NOT_ELIGIBLE] || PM YASASVI – Top Class School Education for OBC, EBC and DNT Students [NOT_ELIGIBLE]"
+    },
+    {
+        "Profile":  "Class 11 - Karnataka SC 78%",
+        "Total":  8,
+        "PE":  0,
+        "NV":  5,
+        "NE":  3,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION] || Karnataka SSP Post-Matric Scholarship [NEEDS_VERIFICATION] || Karnataka Social Welfare Department SC/ST Fee Reimbursement / Scholarship [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Class 12 - Karnataka General 90%",
+        "Total":  8,
+        "PE":  0,
+        "NV":  2,
+        "NE":  6,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION] || Post-Matric Scholarship for Students with Disabilities [NEEDS_VERIFICATION] || Karnataka SSP Post-Matric Scholarship [NOT_ELIGIBLE]"
+    },
+    {
+        "Profile":  "Diploma - DCET OBC fresh",
+        "Total":  12,
+        "PE":  0,
+        "NV":  8,
+        "NE":  4,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION] || AICTE Saksham Scholarship – Technical Degree [NEEDS_VERIFICATION] || AICTE Swanath Scholarship – Technical Degree [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "ITI - SC low income fresh",
+        "Total":  6,
+        "PE":  0,
+        "NV":  4,
+        "NE":  2,
+        "First":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION]",
+        "Top3":  "Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION] || Karnataka SSP Post-Matric Scholarship [NEEDS_VERIFICATION] || Karnataka Social Welfare Department SC/ST Fee Reimbursement / Scholarship [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "UG - KCET General fresh 85%",
+        "Total":  26,
+        "PE":  3,
+        "NV":  15,
+        "NE":  8,
+        "First":  "Reliance Foundation Undergraduate Scholarships [POTENTIALLY_ELIGIBLE]",
+        "Top3":  "Reliance Foundation Undergraduate Scholarships [POTENTIALLY_ELIGIBLE] || HDFC Bank Parivartan ECSS – Undergraduate (Professional Courses) [NEEDS_VERIFICATION] || SDEF India Scholarship Programme 2026–27 [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "UG - DCET OBC renewal 70%",
+        "Total":  26,
+        "PE":  0,
+        "NV":  15,
+        "NE":  11,
+        "First":  "Reliance Foundation Undergraduate Scholarships [NOT_ELIGIBLE]",
+        "Top3":  "Reliance Foundation Undergraduate Scholarships [NOT_ELIGIBLE] || Financial Assistance for Education to the Wards of Beedi/Cine/IOMC/LSDM Workers – Post-Matric [NEEDS_VERIFICATION] || HDFC Bank Parivartan ECSS – Undergraduate (Professional Courses) [NOT_ELIGIBLE]"
+    },
+    {
+        "Profile":  "PG - OTHER route SC 80%",
+        "Total":  7,
+        "PE":  1,
+        "NV":  3,
+        "NE":  3,
+        "First":  "NSP Central Sector Scheme of Scholarship for College and University Students [POTENTIALLY_ELIGIBLE]",
+        "Top3":  "NSP Central Sector Scheme of Scholarship for College and University Students [POTENTIALLY_ELIGIBLE] || Karnataka SSP Post-Matric Scholarship [NEEDS_VERIFICATION] || Karnataka Social Welfare Department SC/ST Fee Reimbursement / Scholarship [NEEDS_VERIFICATION]"
+    },
+    {
+        "Profile":  "Other course - General 75%",
+        "Total":  0,
+        "PE":  0,
+        "NV":  0,
+        "NE":  0,
+        "First":  "none",
+        "Top3":  ""
+    },
+    {
+        "Profile":  "UG - KCET low income no marks",
+        "Total":  26,
+        "PE":  0,
+        "NV":  18,
+        "NE":  8,
+        "First":  "Reliance Foundation Undergraduate Scholarships [NEEDS_VERIFICATION]",
+        "Top3":  "Reliance Foundation Undergraduate Scholarships [NEEDS_VERIFICATION] || HDFC Bank Parivartan ECSS – Undergraduate (Professional Courses) [NEEDS_VERIFICATION] || SDEF India Scholarship Programme 2026–27 [NEEDS_VERIFICATION]"
+    },
+    {
+        "Suite":  "Authentication, Google verification, linking and sessions",
+        "Tests":  [
+            {
+                "Test":  "Email/password register",
+                "Expected":  "201 and a session token",
+                "Actual":  "201, success=true",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Email/password login and /api/auth/me",
+                "Expected":  "200 for both",
+                "Actual":  "200, success=true, provider=LOCAL",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Password change and old-password rejection",
+                "Expected":  "200 for change, 401 for old password",
+                "Actual":  "200 and 401 Invalid email or password.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "New-password login",
+                "Expected":  "200",
+                "Actual":  "200, success=true",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Logout and revoked-token rejection",
+                "Expected":  "200 for logout, 401 for reuse",
+                "Actual":  "200 and 401 Session is missing, expired or revoked.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Invalid bearer token on /api/auth/me",
+                "Expected":  "401",
+                "Actual":  "401",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Valid Google RS256 token verified with local JWKS",
+                "Expected":  "200 and GOOGLE account",
+                "Actual":  "200, provider=GOOGLE",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Google email matching an existing local account",
+                "Expected":  "Link to same user id, provider=BOTH, history preserved",
+                "Actual":  "Same user id, provider=BOTH, search history preserved",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Email/password login after Google linking",
+                "Expected":  "200",
+                "Actual":  "200, provider=BOTH",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Google-only account sets a password, then email login",
+                "Expected":  "200 for both",
+                "Actual":  "200, provider=BOTH",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Invalid Google token signature",
+                "Expected":  "401",
+                "Actual":  "401 The Google ID token signature is invalid.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Wrong password for an existing account",
+                "Expected":  "401 generic message",
+                "Actual":  "401 Invalid email or password.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Existing user preservation",
+                "Expected":  "User 1 keeps Google ID and 5 search rows",
+                "Actual":  "provider=BOTH, Google ID present, 5 search rows",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser login page fields and methods",
+                "Expected":  "Email, password, Login, Google and Register visible",
+                "Actual":  "Login and Register tabs, Email Address, Password, Login and Continue with Google iframe visible",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser email/password login",
+                "Expected":  "Redirect to index.html with the user name shown",
+                "Actual":  "Redirected to index.html; user name, Account and Logout visible",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser account page",
+                "Expected":  "Account details and password form load",
+                "Actual":  "Name, email, Password set, Google not linked and password form rendered",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser logout from index and account pages",
+                "Expected":  "Local storage cleared and redirect to auth.html",
+                "Actual":  "Token and user removed; redirected to auth.html from both pages",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "LAN CORS preflight",
+                "Expected":  "200 with allowed origin",
+                "Actual":  "200, Access-Control-Allow-Origin echoed",
+                "Result":  "PASS"
+            }
+        ],
+        "KnownGap":  "Real Google popup on localhost/LAN is externally blocked until the exact origins are registered in Google Cloud Console."
+    }
+]

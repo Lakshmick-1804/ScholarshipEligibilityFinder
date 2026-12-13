@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Analytics — Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">
+            Live counts from MySQL — every number is an SQL aggregate, not a static picture.
+        </p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="index.html">Find Scholarships</a>
+            <a href="browse.html">Browse</a>
+            <a href="analytics.html" class="is-active">Analytics</a>
+            <a href="dbms.html">DBMS Concepts</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+
+        <div class="page-head">
+            <h2 class="page-title">Catalogue analytics</h2>
+            <p class="page-subtitle">
+                These figures are recalculated from the live database every time this
+                page loads. They describe the catalogue, not your personal eligibility.
+            </p>
+        </div>
+
+        <p class="filter-status" id="analytics-status" role="status"></p>
+
+        <div class="stat-grid" id="stat-grid"></div>
+
+        <div class="chart-grid">
+            <section class="chart-card">
+                <h3>Scholarships per education level</h3>
+                <p class="chart-sub">COUNT(DISTINCT scholarship_id) grouped by level.</p>
+                <div class="bar-chart" id="chart-levels"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Application status</h3>
+                <p class="chart-sub">Only "open" records near a real deadline count as open.</p>
+                <div class="bar-chart" id="chart-status"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Verification status</h3>
+                <p class="chart-sub">
+                    Imported workbook rows start as “To be re-verified” until checked again.
+                </p>
+                <div class="bar-chart" id="chart-verification"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Government vs private</h3>
+                <p class="chart-sub">Grouped by the provider's funding category.</p>
+                <div class="bar-chart" id="chart-government"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Provider type</h3>
+                <p class="chart-sub">Central, state, private foundation, NGO and more.</p>
+                <div class="bar-chart" id="chart-provider-type"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Scholarship types</h3>
+                <p class="chart-sub">Top categories in the current catalogue.</p>
+                <div class="bar-chart" id="chart-scholarship-type"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Income limits</h3>
+                <p class="chart-sub">How many schemes state each family-income ceiling.</p>
+                <div class="bar-chart" id="chart-income"></div>
+            </section>
+
+            <section class="chart-card">
+                <h3>Providers with the most records</h3>
+                <p class="chart-sub">The same provider may run several separate schemes.</p>
+                <div class="bar-chart" id="chart-top-providers"></div>
+            </section>
+        </div>
+
+        <section class="chart-card" style="margin-bottom: 1rem;">
+            <h3>Upcoming confirmed deadlines</h3>
+            <p class="chart-sub">
+                Only records marked OPEN with a future deadline appear here.
+            </p>
+            <div class="table-wrap">
+                <table class="data-table" id="table-deadlines">
+                    <thead>
+                        <tr>
+                            <th>Scholarship</th>
+                            <th>Provider</th>
+                            <th>Deadline</th>
+                            <th>Verification</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="chart-card" style="margin-bottom: 1rem;">
+            <h3>Recently verified records</h3>
+            <p class="chart-sub">Most recent “last verified” dates stored in the table.</p>
+            <div class="table-wrap">
+                <table class="data-table" id="table-verified">
+                    <thead>
+                        <tr>
+                            <th>Scholarship</th>
+                            <th>Last verified</th>
+                            <th>Status</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+        <section class="chart-card">
+            <h3>Class-by-class coverage</h3>
+            <p class="chart-sub">
+                Which scholarships cover each exact class or level. An honest zero means
+                the catalogue has no verified record for that class yet.
+            </p>
+            <div class="table-wrap">
+                <table class="data-table" id="table-coverage">
+                    <thead>
+                        <tr>
+                            <th>Level</th>
+                            <th>Count</th>
+                            <th>Scholarships</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </section>
+
+        <p class="page-note">
+            Source: <code>GET /api/analytics</code>, which runs SQL <code>COUNT</code>,
+            <code>GROUP BY</code>, <code>LEFT JOIN</code> and <code>CASE</code> queries
+            against <code>scholarship_db</code>.
+        </p>
+
+    </main>
+
+    <footer class="site-footer">
+        <p class="privacy">
+            🔒 We never ask for your Aadhaar number, bank details or passwords.
+            Applications always happen on the official provider's website.
+        </p>
+        <p class="disclaimer">
+            This tool shows scholarships you <strong>may</strong> be eligible for.
+            Final eligibility and selection are decided only by the scholarship provider.
+        </p>
+    </footer>
+
+    <noscript>
+        <p style="text-align:center;padding:1rem;">
+            This page needs JavaScript to load analytics.
+        </p>
+    </noscript>
+
+    <script src="analytics.js?v=1"></script>
+</body>
+</html>

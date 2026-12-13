@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+    <link rel="stylesheet" href="auth.css?v=2">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">
+            Find scholarships you <em>may</em> be eligible for — in 3 simple steps.
+        </p>
+    </header>
+
+    <main class="container">
+        <section class="auth-container">
+            <div class="auth-card">
+                <div class="auth-tabs" role="tablist" aria-label="Sign-in options">
+                    <button class="auth-tab active" data-tab="login" id="tab-login"
+                            role="tab" aria-selected="true" aria-controls="login-form">Login</button>
+                    <button class="auth-tab" data-tab="signup" id="tab-signup"
+                            role="tab" aria-selected="false" aria-controls="signup-form">Register</button>
+                </div>
+
+                <!-- Login Form -->
+                <div id="login-form" class="auth-form active" role="tabpanel" aria-labelledby="tab-login">
+                    <h2 class="auth-title">Welcome Back</h2>
+                    <p class="auth-subtitle">Sign in with your email and password, or use Google.</p>
+
+                    <form id="login-form-element" novalidate>
+                        <div class="form-group">
+                            <label for="login-email">Email Address</label>
+                            <input type="email" id="login-email" name="email" placeholder="Enter your email"
+                                   autocomplete="email" inputmode="email" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="login-password">Password</label>
+                            <input type="password" id="login-password" name="password"
+                                   placeholder="Enter your password" autocomplete="current-password" required>
+                        </div>
+
+                        <p class="auth-error" id="login-error" role="alert" aria-live="polite"></p>
+
+                        <button class="btn btn-primary btn-full" id="login-btn" type="submit">Login</button>
+                    </form>
+
+                    <div class="auth-divider">
+                        <span>or</span>
+                    </div>
+
+                    <div id="google-btn-login" class="google-button-slot"></div>
+                    <p class="google-note" id="google-note-login">
+                        Google Sign-In is verified securely on the server.
+                    </p>
+
+                    <p class="auth-switch">
+                        New here? <button type="button" class="link-button" data-switch-tab="signup">Register</button>
+                    </p>
+                </div>
+
+                <!-- Signup Form -->
+                <div id="signup-form" class="auth-form" role="tabpanel" aria-labelledby="tab-signup">
+                    <h2 class="auth-title">Create Account</h2>
+                    <p class="auth-subtitle">Register with email and password, or continue with Google.</p>
+
+                    <form id="signup-form-element" novalidate>
+                        <div class="form-group">
+                            <label for="signup-name">Full Name</label>
+                            <input type="text" id="signup-name" name="name" placeholder="Enter your full name"
+                                   autocomplete="name" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signup-email">Email Address</label>
+                            <input type="email" id="signup-email" name="email" placeholder="Enter your email"
+                                   autocomplete="email" inputmode="email" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signup-password">Password</label>
+                            <input type="password" id="signup-password" name="password"
+                                   placeholder="Create a password (8+ characters)" autocomplete="new-password"
+                                   minlength="8" required>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="signup-confirm">Confirm Password</label>
+                            <input type="password" id="signup-confirm" name="confirmPassword"
+                                   placeholder="Confirm your password" autocomplete="new-password"
+                                   minlength="8" required>
+                        </div>
+
+                        <p class="auth-error" id="signup-error" role="alert" aria-live="polite"></p>
+
+                        <button class="btn btn-primary btn-full" id="signup-btn" type="submit">Register</button>
+                    </form>
+
+                    <div class="auth-divider">
+                        <span>or</span>
+                    </div>
+
+                    <div id="google-btn-signup" class="google-button-slot"></div>
+                    <p class="google-note" id="google-note-signup">
+                        Google Sign-In is verified securely on the server.
+                    </p>
+
+                    <p class="auth-switch">
+                        Already have an account?
+                        <button type="button" class="link-button" data-switch-tab="login">Login</button>
+                    </p>
+                </div>
+            </div>
+
+            <p class="auth-footnote">
+                🔒 We never ask for your Aadhaar number, bank details or passwords for other sites.
+                Local passwords are stored only as salted PBKDF2 hashes.
+            </p>
+        </section>
+    </main>
+
+    <footer class="site-footer">
+        <p class="privacy">
+            🔒 We never collect Aadhaar numbers, bank details or private documents.
+        </p>
+    </footer>
+
+    <script src="auth.js?v=4"></script>
+</body>
+</html>

@@ -7,6 +7,6 @@
 (function () {
     var host = window.location.hostname;
     if (host !== 'localhost' && host !== '127.0.0.1') {
-        window.SCHOLARSHIP_API_BASE = 'https://YOUR-RENDER-BACKEND.onrender.com/api';
+        window.SCHOLARSHIP_API_BASE = 'https://scholarship-finder-api-6v2h.onrender.com/api';
     }
 })();

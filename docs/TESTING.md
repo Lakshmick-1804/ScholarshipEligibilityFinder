@@ -1,6 +1,6 @@
 # Testing Evidence
 
-**Test date:** 11 December 2026  
+**Test date:** 13 December 2026<br>
 **Database:** MySQL 8.0, `scholarship_db`  
 **Backend:** Spring Boot 4.1.2 on Java 27, port 8080  
 **Frontend:** no-cache Python server, port 5500  
@@ -27,7 +27,7 @@ The compact machine-readable result set is in
 | Analytics | Real SQL aggregates, chart counts, deadline table |
 | DBMS page | ER diagram, schema, normalization, views, SQL |
 | Empty state | Level with no stored scholarships |
-| Auth | Register, login, session, password change, logout, Google token verification, account linking, LAN CORS |
+| Auth | Register, login, session, password change, logout, forgot-password reset, Google token verification, account linking, LAN CORS |
 | Responsive layout | 390 px viewport for Browse, Analytics, DBMS, form and result cards |
 | Rebuild | `schema.sql` and generated import SQL in a temporary database |
 
@@ -164,7 +164,7 @@ Reliance is `CLOSED`. NSP CSSS and FFE are `UNKNOWN`, with stale dates cleared.
 | Page title | “DBMS Concepts — Scholarship Eligibility Finder” |
 | Documentation sections | 11 |
 | Section navigation links | 11 |
-| ER diagram | Loaded, natural width 1340 px |
+| ER diagram | Loaded, natural width 1340 px, includes `password_reset_tokens` |
 | Live counts line | 30 scholarships, 26 providers, 9 categories, 7 official sources, 88 rules |
 | Schema table | Rendered |
 | Code blocks | 6 |
@@ -273,6 +273,45 @@ invalid bearer:       401  Session is missing, expired or revoked.
 The session token was a random 96-character value; `user_sessions` stored only
 its 64-character SHA-256 hash. Logging out marked the session revoked.
 
+### Forgot-password API tests
+
+Disposable accounts were created through the real API. SMTP was not configured,
+so loopback requests exercised the local demonstration link. The temporary users,
+their tokens and sessions were deleted afterwards.
+
+```text
+unknown email request       200  generic message, no resetUrl
+known email request         200  local link returned to loopback request
+valid token check           200  success=true, email masked as r***7@example.com
+invalid token check         400  This reset link is invalid or has expired.
+reset confirm               200  Password reset successfully.
+reused token confirm        400  This reset link is invalid or has expired.
+old password login          401  Invalid email or password.
+new password login          200  Login successful
+old session after reset     401  Session is missing, expired or revoked.
+second request in 60 s      200  "A reset link was requested recently..."
+expired token check         400  This reset link is invalid or has expired.
+expired token confirm       400  This reset link is invalid or has expired.
+password after expiry try   200  unchanged old password still worked
+```
+
+The database stored only the SHA-256 hash of the reset token. After cleanup,
+`password_reset_tokens` was empty.
+
+### Forgot-password browser tests
+
+The real pages were used in desktop Chrome against the running servers:
+
+```text
+auth.html                   Forgot password? link visible
+forgot-password.html        email form, success message, local one-time link visible
+reset-password.html         token checked, masked email shown, new password form visible
+password submit             success message, token removed from address bar
+login with new password     200, redirected to index.html
+reset-password.html (no token)
+                            "This reset link is missing a token. Request a new link."
+```
+
 ### Google token verification and account linking
 
 Real Google Sign-In on localhost is blocked by Google Cloud's authorized-origin
@@ -298,7 +337,7 @@ issuer, expiry and `email_verified` checks in `GoogleTokenVerifier`.
 ### Existing account preservation
 
 The real account `lakshmick1804@gmail.com` (user id `1`) was migrated in place to
-`provider=BOTH`, with its Google ID and all 5 `student_searches` rows preserved.
+`provider=BOTH`, with its Google ID and all 6 `student_searches` rows preserved.
 A temporary PBKDF2 password was set only to verify login; the user should change
 it from **Account** and delete `logs/temporary_password.txt`.
 
@@ -390,11 +429,18 @@ touching the live database.
 | After generated import SQL | 30 | 88 | 26 | 9 | 7 | 17 |
 | Live after (unchanged) | 30 | 88 | 26 | 9 | 7 | 17 |
 
-Both views were present in the temporary database:
+All 16 base tables and both views were present in the temporary database:
 
 ```text
 v_active_applications
 v_scholarship_overview
+```
+
+The two sensitive tables were present with no rows in the public snapshot:
+
+```text
+user_sessions            0 rows
+password_reset_tokens    0 rows
 ```
 
 The curated rows were correct:
@@ -434,11 +480,14 @@ cleanly.
 | Check | Result |
 | --- | --- |
 | `backend`: `.\mvnw.cmd -o compile` | BUILD SUCCESS |
+| `backend`: `.\mvnw.cmd test` | BUILD SUCCESS, 1 test, 0 failures |
 | `script.js` (`node --check`) | OK |
 | `browse.js` | OK |
 | `analytics.js` | OK |
 | `dbms.js` | OK |
 | `auth.js` | OK |
+| `forgot-password.js` | OK |
+| `reset-password.js` | OK |
 | `import_workbook.py` (`python -m py_compile`) | OK |
 | `queries.sql` | 33 documented queries; full file executed successfully |
 | `queries.sql` data safety | Verification counts unchanged before/after execution |
@@ -469,6 +518,10 @@ These are honest limitations, not hidden failures:
 6. **The `student_searches` table contains demo search rows** created during
    testing. They are anonymous profile summaries and result counts, not personal
    identities.
+7. **Real password-reset email was not sent.** No SMTP credentials were
+   available. The flow was tested end to end through the loopback demo link, and
+   the mail code is disabled cleanly when SMTP is absent. Configure `MAIL_*` and
+   retest before claiming email delivery in production.
 
 ---
 
@@ -545,6 +598,22 @@ Invoke-RestMethod "http://localhost:8080/api/auth/logout" -Method Post -Headers 
 
 The last call should succeed, and reusing the token afterwards should return
 `401`. Delete the test user after the check.
+
+### Forgot password
+
+With SMTP absent, a loopback request returns a demo link:
+
+```powershell
+$body = @{ email = "test.user@example.com" } | ConvertTo-Json
+$reset = Invoke-RestMethod "http://localhost:8080/api/auth/password-reset/request" `
+  -Method Post -ContentType "application/json" -Body $body
+$reset.message
+$reset.resetUrl
+```
+
+Open `resetUrl`, choose a new password, then try the old password (should fail)
+and the new password (should succeed). A second use of the same reset link must
+return `400`. Delete the test user and its reset tokens afterwards.
 
 ### Rebuild
 

@@ -77,15 +77,19 @@ What this does:
 ### 3.3 Load the snapshot
 
 ```powershell
-mysql -u root -p scholarship_db -e "source database/schema.sql"
+cmd /c "mysql -u root -p scholarship_db < database\schema.sql"
 ```
 
 What this does:
 
 - selects the `scholarship_db` database;
-- `source database/schema.sql` runs the SQL file;
+- feeds `database\schema.sql` to the MySQL client through standard input;
 - the file creates the tables, views, lookup rows and the current 30
   scholarships.
+
+Use `cmd /c` rather than `mysql -e "source ..."`: the `source` command is
+handled by the interactive MySQL client and is not reliable inside `-e` on
+Windows.
 
 `schema.sql` is a **full snapshot**. You do not need the Excel workbook to get a
 working demo. If you want an empty structure instead, use
@@ -175,6 +179,42 @@ Authorization: Bearer <session-token>
 The database stores only a SHA-256 hash of that token. Sessions expire after 7
 days, logout revokes the current session, and changing a password revokes the
 other sessions.
+
+### 4.3 Password-reset email (optional)
+
+The login page has a **Forgot password?** link. Its behaviour depends on SMTP:
+
+- **No SMTP configured:** a localhost request gets a one-time link shown on the
+  page. This is a demo fallback, not a production email substitute.
+- **SMTP configured:** the one-time link is emailed. The API does not return the
+  link to the browser.
+
+To enable real email, set these before starting the backend:
+
+```powershell
+$env:MAIL_HOST="smtp.example.com"
+$env:MAIL_PORT="587"
+$env:MAIL_USERNAME="your-smtp-user"
+$env:MAIL_PASSWORD="your-smtp-password"
+$env:MAIL_FROM="no-reply@example.com"
+$env:APP_PASSWORD_RESET_DEV_LINK="false"
+```
+
+If your provider uses implicit TLS on port 465, set:
+
+```powershell
+$env:MAIL_PORT="465"
+$env:MAIL_STARTTLS="false"
+```
+
+The SMTP password is read from the environment and is never committed. The reset
+link points at `APP_FRONTEND_URL` (default `http://localhost:5500`), so set that
+to the deployed frontend origin in production.
+
+The migration that creates `password_reset_tokens` is
+`database/migrate_004_password_resets.sql`. It is already included in the
+current `database/schema.sql`; use the migration only when upgrading an older
+database.
 
 ---
 
@@ -378,7 +418,7 @@ Open the generated SQL and check:
 ### 9.4 Apply it
 
 ```powershell
-mysql -u root -p scholarship_db -e "source database/import_workbook_generated.sql"
+cmd /c "mysql -u root -p scholarship_db < database\import_workbook_generated.sql"
 ```
 
 The script deletes only rows whose `record_origin` is `LEGACY_IMPORT` or
@@ -412,7 +452,7 @@ one. Use a **temporary** database name.
 
 ```powershell
 mysql -u root -p -e "DROP DATABASE IF EXISTS scholarship_db_rebuild_test; CREATE DATABASE scholarship_db_rebuild_test CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
-mysql -u root -p scholarship_db_rebuild_test -e "source database/schema.sql"
+cmd /c "mysql -u root -p scholarship_db_rebuild_test < database\schema.sql"
 ```
 
 Check it:
@@ -512,6 +552,14 @@ Use `python serve.py` instead of `python -m http.server`, then hard-refresh with
 - If email/password login says the account uses Google Sign-In, sign in with
   Google once and set a password from **Account**, or use
   `database/reset_password.py` offline.
+
+### Forgot password shows “email delivery is not configured”
+
+That is the expected localhost fallback when SMTP is absent. Open the one-time
+link shown on the page, or set the `MAIL_*` environment variables and
+`APP_PASSWORD_RESET_DEV_LINK=false` as described in Section 4.3. If the link is
+not shown on a LAN/phone origin, this is deliberate: the fallback is loopback
+only.
 
 ### Dates look one day earlier
 

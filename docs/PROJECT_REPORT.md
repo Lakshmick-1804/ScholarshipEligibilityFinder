@@ -11,7 +11,7 @@
 | **Institution** | ______________________________ |
 | **Project guide** | ______________________________ |
 | **Academic year** | 2026–27 |
-| **Report date** | 11 December 2026 |
+| **Report date** | 13 December 2026 |
 | **Technology** | MySQL 8.0, Spring Boot 4.1.2, Java 27, HTML/CSS/JavaScript |
 | **Database name** | `scholarship_db` |
 
@@ -198,9 +198,10 @@ The proposed system has four parts:
 | FR9 | Analytics shall be calculated from SQL aggregates, not hard-coded numbers. |
 | FR10 | The DBMS page shall show the real ER diagram, schema, normalization and SQL. |
 | FR11 | Imported records shall never be automatically marked verified. |
-| FR12 | The system shall not collect Aadhaar, bank details, passwords or private documents. |
+| FR12 | The system shall not collect Aadhaar numbers, bank details or private documents; passwords are stored only as salted hashes. |
 | FR13 | The system shall show an honest empty state when no record matches. |
 | FR14 | Student registration and login shall be available before the search flow. |
+| FR15 | A student who forgets a password shall be able to request a one-time reset link. |
 
 ### 4.4 Non-Functional Requirements
 
@@ -292,7 +293,7 @@ if it were still open.
 +-------------------------------------------------------+
 | MySQL 8.0                                             |
 | scholarship_db                                        |
-| 14 base tables + 2 views                              |
+| 16 base tables + 2 views                              |
 +-------------------------------------------------------+
 ```
 
@@ -303,7 +304,9 @@ It was extended rather than rebuilt.
 
 | Page | Purpose |
 | --- | --- |
-| `auth.html` | Register and login |
+| `auth.html` | Register and login, with a forgot-password link |
+| `forgot-password.html` | Request a one-time password-reset link |
+| `reset-password.html` | Validate the link and choose a new password |
 | `index.html` | Three-step search flow |
 | `browse.html` | Public catalogue with filters and details modal |
 | `analytics.html` | Live SQL aggregates and charts |
@@ -403,7 +406,7 @@ It is also displayed on the **DBMS Concepts** page. The main entities are:
 ```text
 PROVIDER, OFFICIAL_SOURCE, EDUCATION_LEVEL, STATE, CATEGORY,
 ADMISSION_ROUTE, INSTITUTION_TYPE, SCHOLARSHIP, SCHOLARSHIP_RULE,
-USER, STUDENT_SEARCH
+USER, USER_SESSION, PASSWORD_RESET_TOKEN, STUDENT_SEARCH
 ```
 
 Main relationships:
@@ -418,10 +421,12 @@ Main relationships:
   `scholarship_admission_routes`).
 - A **scholarship** has many **rules** (1:N).
 - A **user** makes many **searches** (1:N, nullable for anonymous use).
+- A **user** has many server-side **sessions** and **password-reset tokens** (1:N).
+  Both tables store only SHA-256 hashes of the random values sent to the browser.
 
 ### 6.2 Relational Schema
 
-The database has **14 base tables** and **2 views**.
+The database has **16 base tables** and **2 views**.
 
 #### Reference tables
 
@@ -551,6 +556,16 @@ user_sessions(
   ip_address NULL
 )
 
+password_reset_tokens(
+  id PK,
+  user_id FK -> users.id ON DELETE CASCADE,
+  token_hash CHAR(64) UNIQUE,
+  expires_at,
+  used_at NULL,
+  created_at,
+  request_ip NULL
+)
+
 student_searches(
   search_id PK,
   user_id FK -> users.id NULL,
@@ -579,7 +594,7 @@ student_searches(
 | --- | --- |
 | Primary key | `scholarships.id`, `providers.id` |
 | Composite primary key | `scholarship_levels(scholarship_id, education_level_id)` |
-| Unique key | `providers.name`, `education_levels.code`, `users.email`, `users.google_id`, `user_sessions.token_hash` |
+| Unique key | `providers.name`, `education_levels.code`, `users.email`, `users.google_id`, `user_sessions.token_hash`, `password_reset_tokens.token_hash` |
 | Foreign key | `scholarships.provider_id -> providers.id` |
 | Foreign key with cascade | `scholarship_levels.scholarship_id -> scholarships.id ON DELETE CASCADE` |
 | Nullable foreign key | `scholarships.provider_id` uses `ON DELETE SET NULL` |
@@ -924,17 +939,20 @@ reliable date show a warning instead of a false date.
 | `SearchController.java` | `/api/scholarships/search` |
 | `BrowseController.java` | `/api/scholarships`, `/api/scholarships/{id}` |
 | `AnalyticsController.java` | `/api/analytics` |
-| `AuthController.java` | `/api/auth/config`, `/register`, `/login`, `/google`, `/me`, `/logout`, `/password` |
+| `AuthController.java` | `/api/auth/config`, `/register`, `/login`, `/google`, `/me`, `/logout`, `/password`, `/password-reset/*` |
 | `MatchingService.java` | Rule evaluation and result ordering |
 | `AuthService.java` | Registration, login, Google linking and password lifecycle |
+| `PasswordResetService.java` | Forgot-password token lifecycle, cooldown and session revocation |
+| `EmailService.java` | SMTP detection and password-reset email delivery |
 | `PasswordService.java` | Salted PBKDF2-HMAC-SHA256 hashing and legacy upgrade |
 | `GoogleTokenVerifier.java` | Server-side Google ID token signature/claims verification |
 | `SessionService.java` | Opaque session creation, validation and revocation |
 | `ScholarshipRepository.java` | Candidate selection by level/status |
 | `EducationLevelRepository.java` | Level lookup |
 | `UserRepository.java` | User lookup by email |
-| `Scholarship.java`, `ScholarshipRule.java` | JPA entities |
-| `ScholarshipResult.java`, `StudentProfile.java` | DTOs |
+| `PasswordResetTokenRepository.java` | Reset-token lookup, invalidation and cleanup |
+| `Scholarship.java`, `ScholarshipRule.java`, `UserSession.java`, `PasswordResetToken.java` | JPA entities |
+| `ScholarshipResult.java`, `StudentProfile.java`, `PasswordResetResponse.java` | DTOs |
 
 ### 9.2 API Summary
 
@@ -954,6 +972,9 @@ reliable date show a warning instead of a false date.
 | GET | `/api/auth/me` | Validate the bearer session and return the profile |
 | POST | `/api/auth/logout` | Revoke the current session |
 | POST | `/api/auth/password` | Set a first password or change an existing one |
+| POST | `/api/auth/password-reset/request` | Request a one-time password-reset link |
+| GET | `/api/auth/password-reset/check?token=…` | Validate a reset token before showing the form |
+| POST | `/api/auth/password-reset/confirm` | Set a new password with a valid reset token |
 
 Catalogue filters include:
 
@@ -1026,6 +1047,11 @@ This is enough for the card and the details modal without extra requests.
 - Stores the opaque session token and user object in `localStorage`.
 - If the Google origin is not registered, the page shows a fallback note and
   email/password login remains available.
+- A **Forgot password?** link opens `forgot-password.html`. When SMTP is absent
+  on localhost, that page shows the one-time link so the reset flow can be
+  demonstrated without a mailbox.
+- `reset-password.html` validates the token with the backend before showing the
+  new-password form, then removes the used token from the address bar.
 - `index.html` validates the session with `/api/auth/me` and redirects to
   `auth.html` if it is missing or expired.
 - `account.html` shows password/Google status and supports setting or changing a
@@ -1063,6 +1089,8 @@ This is enough for the card and the details modal without extra requests.
 | `database/queries.sql` | 33 documented DBMS queries |
 | `database/migrate_001_add_columns_and_rf_ug.sql` | First migration |
 | `database/migrate_002_expand_schema.sql` | Schema expansion |
+| `database/migrate_003_auth_sessions.sql` | Authentication and session table |
+| `database/migrate_004_password_resets.sql` | Password-reset token table |
 | `database/import_workbook.py` | Workbook → SQL generator |
 | `database/import_workbook_generated.sql` | Generated transactional import |
 
@@ -1103,7 +1131,7 @@ Detailed evidence is in `docs/TESTING.md`. The machine-readable result set is in
 
 | Item | Value |
 | --- | --- |
-| Date | 11 December 2026 |
+| Date | 13 December 2026 |
 | OS | Windows |
 | Database | MySQL 8.0, `scholarship_db` |
 | Backend | Spring Boot 4.1.2, Java 27, port 8080 |
@@ -1201,7 +1229,21 @@ Email/password lifecycle:
 - A revoked or invalid token returned `401`.
 - The session token was random and 96 characters; only its SHA-256 hash was
   stored in `user_sessions`.
-- Temporary test users were deleted afterwards.
+- Temporary test users and their reset tokens were deleted afterwards.
+
+Forgot password:
+
+- Unknown emails returned the same generic response and no reset link, avoiding
+  account enumeration.
+- A loopback request received a local one-time link when SMTP was not configured;
+  the browser page displayed that link and the masked account email.
+- The reset token was accepted once, then rejected after use. An invalid token
+  and a token expired in the database were both rejected.
+- A successful reset replaced the password, rejected the old password, accepted
+  the new password and revoked the user's previous session.
+- An immediate second request for the same account was throttled, and a second
+  token invalidated the first token.
+- `password_reset_tokens` contained no rows after cleanup.
 
 Google verification and linking:
 
@@ -1214,7 +1256,7 @@ Google verification and linking:
 
 Existing data:
 
-- `lakshmick1804@gmail.com` (user id 1) kept its Google identity and all 5 search
+- `lakshmick1804@gmail.com` (user id 1) kept its Google identity and all 6 search
   rows while gaining password support.
 
 LAN:
@@ -1251,6 +1293,9 @@ problem in an earlier `schema.sql`; the delivered file is UTF-8 without NUL byte
 - No load test or penetration test was performed.
 - Imported rows were not independently re-verified beyond the workbook.
 - Some schemes have an unknown application status by design.
+- Real password-reset email delivery requires SMTP credentials. The reset flow
+  was exercised end to end through the localhost fallback; the SMTP send path is
+  implemented but was not tested against a live mail server.
 
 ---
 
@@ -1305,13 +1350,28 @@ token's RS256 signature against Google's JWKS and checks the issuer, audience,
 expiry and `email_verified` claim. A verified Google email links to the existing
 account with that email instead of creating a duplicate.
 
-### 11.5 CORS
+### 11.5 Password Reset
+
+A reset request creates a random 256-bit token. The database stores only its
+SHA-256 hash in `password_reset_tokens`. Tokens expire after 30 minutes, are
+single-use, and all older tokens for the account are deleted when a new one is
+created. Requests have a 60-second cooldown. A successful reset revokes every
+active session for that account.
+
+When SMTP is configured, the link is emailed and is never returned in the API
+response. On a loopback request, if email is unavailable and
+`APP_PASSWORD_RESET_DEV_LINK=true`, the link is returned to the page for local
+demonstration. The production setting is `false`. An unknown email receives the
+generic response and no link; a known account that has requested a link in the
+last 60 seconds receives a throttling message.
+
+### 11.6 CORS
 
 CORS is configured globally and defaults to `*` for local development so the
 same frontend can be opened from `localhost` or a phone on the LAN. Set
 `APP_CORS_ALLOWED_ORIGINS` to the deployed frontend origin in production.
 
-### 11.6 Ethical Claims
+### 11.7 Ethical Claims
 
 The app never says:
 
@@ -1322,7 +1382,7 @@ The app never says:
 It says what the stored rules suggest and points the student to the official
 source. The provider makes the final decision.
 
-### 11.7 Human Verification
+### 11.8 Human Verification
 
 Imported records are not automatically trusted. A human must re-check the
 official page and update the verification status and last-verified date. This is
@@ -1406,7 +1466,7 @@ data or promising an official selection.
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scholarship_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 
 # 2. Load the full snapshot
-mysql -u root -p scholarship_db -e "source database/schema.sql"
+cmd /c "mysql -u root -p scholarship_db < database\schema.sql"
 
 # 3. Start the backend
 cd backend

@@ -123,10 +123,18 @@ public class SessionService {
             return;
         }
         if (currentToken == null || currentToken.isBlank()) {
-            sessionRepository.revokeAllForUser(userId, LocalDateTime.now());
+            revokeAllSessions(userId);
         } else {
             sessionRepository.revokeAllExcept(userId, hashToken(currentToken), LocalDateTime.now());
         }
+    }
+
+    @Transactional
+    public void revokeAllSessions(Integer userId) {
+        if (userId == null) {
+            return;
+        }
+        sessionRepository.revokeAllForUser(userId, LocalDateTime.now());
     }
 
     public String extractBearerToken(HttpServletRequest request) {

@@ -89,6 +89,7 @@
                         Files you can open:
                         <code>database/schema.sql</code> (final structure),
                         <code>database/migrate_002_expand_schema.sql</code> (migration),
+                        <code>database/migrate_004_password_resets.sql</code> (reset-token migration),
                         <code>database/queries.sql</code> (query collection),
                         <code>database/import_workbook.py</code> (ETL),
                         <code>docs/er_diagram.svg</code> (diagram).
@@ -103,7 +104,7 @@
                         the foreign keys and the three many-to-many junction tables.
                     </p>
                     <img class="er-diagram" src="images/er_diagram.svg"
-                         alt="ER diagram showing users, student_searches, education_levels, scholarships, providers, official_sources, categories, admission_routes, scholarship_rules and junction tables with primary and foreign keys">
+                         alt="ER diagram showing users, user_sessions, password_reset_tokens, student_searches, education_levels, scholarships, providers, official_sources, categories, admission_routes, scholarship_rules and junction tables with primary and foreign keys">
 
                     <h3>Relationships in words</h3>
                     <ul>
@@ -114,6 +115,8 @@
                         <li><strong>scholarships M : N admission_routes</strong> through <code>scholarship_admission_routes</code>.</li>
                         <li><strong>scholarships 1 : N scholarship_rules</strong> — one row per matching condition.</li>
                         <li><strong>users 1 : N student_searches</strong> — privacy-safe search history.</li>
+                        <li><strong>users 1 : N user_sessions</strong> — server-side sign-in sessions.</li>
+                        <li><strong>users 1 : N password_reset_tokens</strong> — one-time forgot-password links.</li>
                         <li><strong>education_levels 1 : N student_searches</strong> — which level was searched.</li>
                     </ul>
                     <p class="callout warn">
@@ -138,6 +141,8 @@
                             </thead>
                             <tbody>
                                 <tr><td><code>users</code></td><td>id</td><td>email UNIQUE</td><td>Student login (local or Google), hashed password.</td></tr>
+                                <tr><td><code>user_sessions</code></td><td>id</td><td>user_id FK, token_hash UNIQUE</td><td>Server-side sessions; SHA-256 token hash, expiry, revocation and client metadata.</td></tr>
+                                <tr><td><code>password_reset_tokens</code></td><td>id</td><td>user_id FK, token_hash UNIQUE</td><td>One-time forgot-password links; hash-only, 30-minute expiry and single use.</td></tr>
                                 <tr><td><code>student_searches</code></td><td>search_id</td><td>user_id, education_level_id</td><td>Privacy-safe history: level, state, category, income band, result count.</td></tr>
                                 <tr><td><code>education_levels</code></td><td>id</td><td>code UNIQUE</td><td>17 exact levels, from Class 1 to PG and Other, each with a stage.</td></tr>
                                 <tr><td><code>scholarships</code></td><td>id</td><td>provider_id, source_code</td><td>Main catalogue with dates, amounts, verification status and links.</td></tr>

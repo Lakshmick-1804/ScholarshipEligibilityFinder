@@ -1,14 +1,15 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg"
-     viewBox="0 0 1340 1120"
-     width="1340" height="1120"
+     viewBox="0 0 1340 1300"
+     width="1340" height="1300"
      role="img"
      aria-labelledby="erTitle erDesc">
   <title id="erTitle">Scholarship Eligibility Finder — Entity Relationship Diagram</title>
   <desc id="erDesc">
-    ER diagram of scholarship_db: users, user_sessions, student_searches,
-    education_levels, scholarships, providers, official_sources, categories,
-    admission_routes, scholarship_rules and three many-to-many junction tables.
+    ER diagram of scholarship_db: users, user_sessions, password_reset_tokens,
+    student_searches, education_levels, scholarships, providers,
+    official_sources, categories, admission_routes, scholarship_rules and
+    three many-to-many junction tables.
   </desc>
 
   <defs>
@@ -30,7 +31,7 @@
     </style>
   </defs>
 
-  <rect x="0" y="0" width="1340" height="1120" fill="#fbfdff"/>
+  <rect x="0" y="0" width="1340" height="1300" fill="#fbfdff"/>
   <text class="page-title" x="30" y="30">Scholarship Eligibility Finder — Entity Relationship Diagram</text>
   <text class="page-sub" x="30" y="50">scholarship_db · PK = primary key · FK = foreign key · solid lines = declared foreign keys</text>
 
@@ -82,15 +83,26 @@
   <text class="note" x="42" y="786">privacy-safe history (no Aadhaar/bank data)</text>
 
   <!-- ===================== USER SESSIONS ===================== -->
-  <rect class="box" x="30" y="860" width="300" height="140"/>
-  <rect class="head-alt" x="30" y="860" width="300" height="30" rx="8"/>
-  <text class="title" x="42" y="880">user_sessions</text>
-  <text class="attr" x="42" y="912"><tspan class="key">PK</tspan> id</text>
-  <text class="attr" x="42" y="928"><tspan class="fk">FK</tspan> user_id → users.id (ON DELETE CASCADE)</text>
-  <text class="attr" x="42" y="944">token_hash (UNIQUE, SHA-256)</text>
-  <text class="attr" x="42" y="960">created_at, expires_at, last_used_at</text>
-  <text class="attr" x="42" y="976">revoked_at, user_agent, ip_address</text>
-  <text class="note" x="42" y="994">opaque bearer token is never stored</text>
+  <rect class="box" x="30" y="820" width="300" height="140"/>
+  <rect class="head-alt" x="30" y="820" width="300" height="30" rx="8"/>
+  <text class="title" x="42" y="840">user_sessions</text>
+  <text class="attr" x="42" y="872"><tspan class="key">PK</tspan> id</text>
+  <text class="attr" x="42" y="888"><tspan class="fk">FK</tspan> user_id → users.id (ON DELETE CASCADE)</text>
+  <text class="attr" x="42" y="904">token_hash (UNIQUE, SHA-256)</text>
+  <text class="attr" x="42" y="920">created_at, expires_at, last_used_at</text>
+  <text class="attr" x="42" y="936">revoked_at, user_agent, ip_address</text>
+  <text class="note" x="42" y="954">opaque bearer token is never stored</text>
+
+  <!-- ===================== PASSWORD RESET TOKENS ===================== -->
+  <rect class="box" x="30" y="980" width="300" height="150"/>
+  <rect class="head-alt" x="30" y="980" width="300" height="30" rx="8"/>
+  <text class="title" x="42" y="1000">password_reset_tokens</text>
+  <text class="attr" x="42" y="1032"><tspan class="key">PK</tspan> id</text>
+  <text class="attr" x="42" y="1048"><tspan class="fk">FK</tspan> user_id → users.id (ON DELETE CASCADE)</text>
+  <text class="attr" x="42" y="1064">token_hash (UNIQUE, SHA-256)</text>
+  <text class="attr" x="42" y="1080">expires_at, used_at, created_at</text>
+  <text class="attr" x="42" y="1096">request_ip</text>
+  <text class="note" x="42" y="1118">one-time link; only the token hash is stored</text>
 
   <!-- ===================== SCHOLARSHIPS (main) ===================== -->
   <rect class="box" x="340" y="230" width="330" height="470"/>
@@ -238,23 +250,30 @@
   <text class="rel-label" x="148" y="595">1 : N</text>
 
   <!-- users 1:N user_sessions (routed outside the left edge) -->
-  <path class="rel" d="M 30 500 L 20 500 L 20 930 L 30 930"/>
-  <text class="rel-label" x="4" y="700" transform="rotate(-90 4 700)">1 : N</text>
+  <path class="rel" d="M 30 500 L 20 500 L 20 890 L 30 890"/>
+  <text class="rel-label" x="4" y="690" transform="rotate(-90 4 690)">1 : N</text>
 
-  <!-- student_searches N:1 education_levels (routed around user_sessions) -->
-  <path class="rel" d="M 280 770 L 300 770 L 300 1030 L 1165 1030 L 1165 660"/>
-  <text class="rel-label" x="1000" y="1024">N : 1</text>
+  <!-- users 1:N password_reset_tokens (routed outside the left edge) -->
+  <path class="rel" d="M 30 540 L 8 540 L 8 1055 L 30 1055"/>
+  <text class="rel-label" x="4" y="960" transform="rotate(-90 4 960)">1 : N</text>
+
+  <!-- student_searches N:1 education_levels (routed below resets and between lookups) -->
+  <path class="rel" d="M 280 770 L 335 770 L 335 1160 L 960 1160 L 960 660 L 1040 660"/>
+  <text class="rel-label" x="1000" y="1154">N : 1</text>
 
   <!-- ===================== LEGEND ===================== -->
-  <text class="page-sub" x="30" y="1050">
+  <text class="page-sub" x="30" y="1200">
     Cardinality: 1 : N = one row relates to many rows. PK/FK composite keys make the
     junction tables safe to query with joins.
   </text>
-  <text class="page-sub" x="30" y="1070">
-    Google and password sign-in share one account. Sessions store only a token hash;
+  <text class="page-sub" x="30" y="1220">
+    Google and password sign-in share one account. Sessions and password-reset tokens
+    store only hashes; reset tokens expire after 30 minutes and are single-use.
+  </text>
+  <text class="page-sub" x="30" y="1240">
     provider BOTH means the account has both a password and a linked Google identity.
   </text>
-  <text class="page-sub" x="30" y="1090">
+  <text class="page-sub" x="30" y="1260">
     Reference tables (dashed) store controlled vocabulary but are not yet linked by a
     foreign key; this is noted honestly in the project report.
   </text>

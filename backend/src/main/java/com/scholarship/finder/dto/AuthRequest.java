@@ -7,6 +7,7 @@ public class AuthRequest {
     private String googleToken;
     private String currentPassword;
     private String newPassword;
+    private String resetToken;
 
     public String getFullName() {
         return fullName;
@@ -54,5 +55,13 @@ public class AuthRequest {
 
     public void setNewPassword(String newPassword) {
         this.newPassword = newPassword;
+    }
+
+    public String getResetToken() {
+        return resetToken;
+    }
+
+    public void setResetToken(String resetToken) {
+        this.resetToken = resetToken;
     }
 }

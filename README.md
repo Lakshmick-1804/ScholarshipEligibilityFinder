@@ -28,8 +28,8 @@ The project is deliberately honest about data quality:
 | Browse | Search the full catalogue and filter by level, category, admission route, application status, provider type and verification status |
 | Analytics | See live counts calculated by SQL: levels, providers, open schemes, deadlines, verification state |
 | DBMS Concepts | Read the real ER diagram, relational schema, normalization notes, views, joins, subqueries and SQL used by the project |
-| Student account | Register or log in before the personal search flow; Browse, Analytics and DBMS Concepts are public |
-| Trust and privacy | See required documents, official links, last-verified dates and verification warnings; no Aadhaar, bank details, passwords or private documents are collected |
+| Student account | Register or log in before the personal search flow, and reset a forgotten password with a one-time link; Browse, Analytics and DBMS Concepts are public |
+| Trust and privacy | See required documents, official links, last-verified dates and verification warnings; no Aadhaar, bank details or private documents are collected, and passwords are stored only as salted hashes |
 
 ### Supported levels
 
@@ -116,7 +116,7 @@ database immediately.
 mysql -u root -p -e "CREATE DATABASE IF NOT EXISTS scholarship_db CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;"
 
 # Load the snapshot into that database.
-mysql -u root -p scholarship_db -e "source database/schema.sql"
+cmd /c "mysql -u root -p scholarship_db < database\schema.sql"
 ```
 
 You can also open `database/schema.sql` in MySQL Workbench and run it against
@@ -187,6 +187,9 @@ http://localhost:5500/index.html
    and **Not eligible**.
 5. Use **Browse** to inspect the whole catalogue without logging in.
 6. Use **Analytics** and **DBMS Concepts** for the live project evidence.
+7. If you forget the password, use **Forgot password?** on the login page. With
+   SMTP configured the one-time link is emailed; on localhost without SMTP the
+   page shows the demo link instead.
 
 ### Optional — enable Google Sign-In
 
@@ -218,6 +221,28 @@ email/password login remains available.
 
 For an offline test only, `GOOGLE_JWKS_URI` can point at a local JWKS endpoint.
 Do not use that override in normal development or deployment.
+
+### Optional — enable password-reset email
+
+Without SMTP, the forgot-password flow still works on the local machine: a
+loopback request receives a one-time reset link directly on the page. This is
+controlled by `APP_PASSWORD_RESET_DEV_LINK` and is intended for demos only.
+
+To send real email, set these environment variables before starting the backend:
+
+```powershell
+$env:MAIL_HOST="smtp.example.com"
+$env:MAIL_PORT="587"
+$env:MAIL_USERNAME="your-smtp-user"
+$env:MAIL_PASSWORD="your-smtp-password"
+$env:MAIL_FROM="no-reply@example.com"
+$env:APP_PASSWORD_RESET_DEV_LINK="false"
+```
+
+`MAIL_FROM` must be an address the mail provider allows you to send from. The
+backend logs a warning, without the reset URL, if sending fails. In production,
+set `APP_FRONTEND_URL` to the deployed frontend origin so the link points to the
+right site. Never commit SMTP passwords.
 
 ---
 
@@ -252,7 +277,7 @@ run the app because `schema.sql` already contains the imported snapshot.
 4. Apply it:
 
    ```powershell
-   mysql -u root -p scholarship_db -e "source database/import_workbook_generated.sql"
+   cmd /c "mysql -u root -p scholarship_db < database\import_workbook_generated.sql"
    ```
 
 ### Import rules enforced by the script
@@ -306,7 +331,7 @@ warns that the data may be stale.
 
 ## 6. Database design at a glance
 
-- 14 base tables and 2 views.
+- 16 base tables and 2 views.
 - Primary keys, foreign keys, unique keys and enum-style domain constraints.
 - Many-to-many links for levels, categories and admission routes.
 - A `scholarship_rules` table stores the actual matching rules, so the matcher
@@ -320,7 +345,7 @@ Key tables:
 providers, official_sources, education_levels, states, categories,
 admission_routes, institution_types, scholarships, scholarship_levels,
 scholarship_categories, scholarship_admission_routes, scholarship_rules,
-users, student_searches
+users, user_sessions, password_reset_tokens, student_searches
 ```
 
 Views:
@@ -368,6 +393,9 @@ a hidden dependency.
 | `GET` | `/api/auth/me` | Validate the bearer session and return the profile |
 | `POST` | `/api/auth/logout` | Revoke the current session |
 | `POST` | `/api/auth/password` | Set a first password or change an existing one |
+| `POST` | `/api/auth/password-reset/request` | Request a one-time password-reset link |
+| `GET` | `/api/auth/password-reset/check` | Validate a reset token before showing the form |
+| `POST` | `/api/auth/password-reset/confirm` | Set a new password with a valid reset token |
 
 Authenticated calls send `Authorization: Bearer <session-token>`. The token is
 random and opaque; only its SHA-256 hash is stored in `user_sessions`.
@@ -406,10 +434,14 @@ ScholarshipEligibilityFinder/
 │   ├── import_workbook_generated.sql
 │   ├── migrate_001_add_columns_and_rf_ug.sql
 │   ├── migrate_002_expand_schema.sql
+│   ├── migrate_003_auth_sessions.sql
+│   ├── migrate_004_password_resets.sql
 │   └── backup/
 ├── frontend/
 │   ├── index.html / script.js  Search flow
 │   ├── auth.html / auth.js     Register and login
+│   ├── forgot-password.html / forgot-password.js
+│   ├── reset-password.html / reset-password.js
 │   ├── browse.html / browse.js Catalogue
 │   ├── analytics.html / analytics.js
 │   ├── dbms.html / dbms.js     DBMS Concepts page
@@ -452,13 +484,18 @@ Detailed evidence is in [`docs/TESTING.md`](docs/TESTING.md). Highlights:
 - Register → login → `/me` → password change → old-password rejection →
   new-password login → logout works locally. An invalid or revoked token returns
   `401`. The auth CORS preflight accepts a LAN origin.
+- Forgot password was tested through the API and browser: unknown email returned
+  a generic response, a localhost fallback link appeared when SMTP was absent,
+  valid token accepted, invalid/used/expired tokens rejected, old password
+  rejected, new password accepted, and old sessions revoked. Temporary users and
+  reset tokens were removed afterwards.
 - Google ID tokens were verified against a local test JWKS: a valid token was
   accepted, an existing email/password account was linked as `BOTH` with the same
   user id and search history, email login still worked afterwards, and an
   invalid signature returned `401`.
 - A Google-only test account set a password from Account settings and then signed
   in with email/password. The existing `lakshmick1804@gmail.com` account kept its
-  Google identity and all 5 search records while gaining password support.
+  Google identity and all 6 search records while gaining password support.
 
 ### Manual phone/LAN note
 
@@ -491,6 +528,14 @@ for the active network profile. Full instructions are in
 - Sign-in creates a random 256-bit session token. The database stores only its
   SHA-256 hash, with a 7-day expiry, revocation on logout, a maximum of 10 active
   sessions per user and revocation of other sessions after a password change.
+- Password-reset tokens are also random 256-bit values stored only as SHA-256
+  hashes. They expire after 30 minutes, are single-use, survive only for the
+  account that requested them, and all sessions are revoked after a reset. The
+  request endpoint has a 60-second cooldown and returns the same message for
+  unknown emails.
+- When SMTP is absent, a reset link is returned only for loopback requests and
+  only while `APP_PASSWORD_RESET_DEV_LINK=true`. Set it to `false` in production;
+  real email requires the SMTP environment variables.
 - Google ID tokens are verified **on the server** against Google's JWKS:
   signature, issuer, audience, expiry and verified email are checked. The browser
   is never trusted to assert an identity.
@@ -524,6 +569,9 @@ for the active network profile. Full instructions are in
 - Real Google Sign-In on localhost is blocked until the Google Cloud OAuth
   client lists the local origins. Server-side token verification and account
   linking were tested with a local JWKS.
+- Real password-reset email delivery needs SMTP credentials. The localhost
+  fallback was tested end to end, but the SMTP send path was not tested against a
+  live mail server.
 - Real-phone browser testing, load testing and a production security review are
   outside the current test scope.
 

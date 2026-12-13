@@ -202,8 +202,8 @@
             },
             {
                 "Test":  "Existing user preservation",
-                "Expected":  "User 1 keeps Google ID and 5 search rows",
-                "Actual":  "provider=BOTH, Google ID present, 5 search rows",
+                "Expected":  "User 1 keeps Google ID and 6 search rows",
+                "Actual":  "provider=BOTH, Google ID present, 6 search rows",
                 "Result":  "PASS"
             },
             {
@@ -238,5 +238,101 @@
             }
         ],
         "KnownGap":  "Real Google popup on localhost/LAN is externally blocked until the exact origins are registered in Google Cloud Console."
+    },
+    {
+        "Suite":  "Forgot password, one-time tokens and localhost fallback",
+        "Tests":  [
+            {
+                "Test":  "Unknown email reset request",
+                "Expected":  "200 generic message and no reset URL",
+                "Actual":  "200 success=true, resetUrl absent",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Known email reset request without SMTP",
+                "Expected":  "200 loopback demo link",
+                "Actual":  "200 Email delivery is not configured; one-time link returned",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Valid reset token check",
+                "Expected":  "200 with masked account email",
+                "Actual":  "200 success=true, email=r***7@example.com",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Invalid reset token",
+                "Expected":  "400",
+                "Actual":  "400 This reset link is invalid or has expired.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Password reset confirm",
+                "Expected":  "200",
+                "Actual":  "200 Password reset successfully.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Reused reset token",
+                "Expected":  "400",
+                "Actual":  "400 This reset link is invalid or has expired.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Old password after reset",
+                "Expected":  "401",
+                "Actual":  "401 Invalid email or password.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "New password after reset",
+                "Expected":  "200",
+                "Actual":  "200 Login successful",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Old session after reset",
+                "Expected":  "401",
+                "Actual":  "401 Session is missing, expired or revoked.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Immediate duplicate reset request",
+                "Expected":  "200 throttled, no reset URL",
+                "Actual":  "200 A reset link was requested recently.",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Expired reset token check and confirm",
+                "Expected":  "400 for both; password unchanged",
+                "Actual":  "400 for both; old password still logged in",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser forgot-password page",
+                "Expected":  "Form, success message and local one-time link",
+                "Actual":  "All visible; link opened the reset page",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser reset-password page",
+                "Expected":  "Valid token, masked email and new-password form",
+                "Actual":  "Token accepted; u***4@example.com shown; form visible",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser password update and login",
+                "Expected":  "Success message, token removed from URL, new login works",
+                "Actual":  "Success; URL cleaned; login redirected to index.html",
+                "Result":  "PASS"
+            },
+            {
+                "Test":  "Browser reset page without token",
+                "Expected":  "Clear missing-token message",
+                "Actual":  "This reset link is missing a token. Request a new link.",
+                "Result":  "PASS"
+            }
+        ],
+        "KnownGap":  "Real reset email delivery requires SMTP environment variables. The flow was tested end to end through the loopback development link."
     }
 ]

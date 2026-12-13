@@ -218,6 +218,13 @@ scholarship_admission_routes (scholarship_id, admission_route_id)</div>
                         <li><code>providers.name</code> is stored once in the master table.</li>
                     </ul>
 
+                    <h3>BCNF, 4NF and 5NF</h3>
+                    <ul>
+                        <li><strong>BCNF:</strong> In lookup and master tables (<code>education_levels</code>, <code>categories</code>, <code>admission_routes</code>, <code>providers</code>, <code>users</code>), every determinant is a candidate key (<code>id</code> or unique <code>code</code>/<code>email</code>).</li>
+                        <li><strong>4NF (Multivalued Dependency):</strong> A scholarship's eligible levels, categories and admission routes are independent multi-valued facts. Storing them in separate junction tables (<code>scholarship_levels</code>, <code>scholarship_categories</code>, <code>scholarship_admission_routes</code>) prevents MVDs and Cartesian-product duplication.</li>
+                        <li><strong>5NF (Join Dependency):</strong> Joining the three independent junction tables back to <code>scholarships</code> reconstructs the exact original eligibility combinations without spurious tuples.</li>
+                    </ul>
+
                     <h3>Honest note about two denormalized display fields</h3>
                     <p class="callout warn">
                         <code>scholarships.provider_name</code> and
@@ -238,7 +245,7 @@ scholarship_admission_routes (scholarship_id, admission_route_id)</div>
                         <li><strong>Foreign keys</strong> enforce referential integrity. Junction rows and rules use <code>ON DELETE CASCADE</code>; <code>scholarships.provider_id</code> and <code>source_code</code> use <code>ON DELETE SET NULL</code> so a missing master row never silently deletes a scholarship.</li>
                         <li><strong>UNIQUE</strong> prevents duplicate emails, provider names, category names, route codes and level codes.</li>
                         <li><strong>NOT NULL</strong> protects required fields such as name, status and verification status.</li>
-                        <li><strong>ENUM</strong> keeps controlled values honest: <code>OPEN / CLOSED / UPCOMING / UNKNOWN</code>, <code>VERIFIED / TO_BE_REVERIFIED / NOT_CONFIRMED / ARCHIVED</code>, rule types and operators.</li>
+                        <li><strong>ENUM &amp; CHECK constraints</strong> enforce domain and row-level assertions: <code>ENUM</code> restricts status values, while MySQL 8.0 <code>CHECK</code> constraints ensure non-negative amounts/income, <code>marks_percentage</code> in <code>0..100</code>, and <code>application_deadline &gt;= application_open_date</code>.</li>
                         <li><strong>Indexes</strong> exist on level links, category links, route links, status and verification status for the Browse filters.</li>
                     </ul>
                     <p>
@@ -300,11 +307,43 @@ FROM scholarships
 WHERE status = 'ACTIVE'
 GROUP BY income_bucket;</div>
 
-                    <h3>Transactions</h3>
+                    <h3>Relational Algebra (UNION, INTERSECT, EXCEPT)</h3>
+                    <p>
+                        <code>database/queries.sql</code> demonstrates set operations alongside
+                        selection, projection and joins: <code>UNION</code> (KCET or DCET schemes),
+                        <code>INTERSECT</code> (UG &cap; Government schemes), and
+                        <code>EXCEPT</code> (KCET-only schemes excluding DCET).
+                    </p>
+
+                    <h3>Assertions (CHECK + SIGNAL) and Triggers</h3>
+                    <p>
+                        MySQL 8.0 does not support SQL-92 <code>CREATE ASSERTION</code> syntax directly.
+                        Single-row invariants are enforced via <code>CHECK</code> constraints, while
+                        cross-column business assertions and automatic updates live in
+                        <code>BEFORE INSERT</code> / <code>BEFORE UPDATE</code> triggers
+                        (<code>database/migrate_005_syllabus_assertions_triggers.sql</code>):
+                    </p>
+                    <div class="code-block">CREATE TRIGGER trg_scholarships_before_update
+BEFORE UPDATE ON scholarships FOR EACH ROW
+BEGIN
+    IF NEW.verification_status = 'VERIFIED'
+       AND NEW.record_origin &lt;&gt; 'CURATED'
+       AND (NEW.verification_note IS NULL OR TRIM(NEW.verification_note) = '' OR TRIM(NEW.verification_note) = 'To be re-verified') THEN
+        SIGNAL SQLSTATE '45000'
+            SET MESSAGE_TEXT = 'Assertion failed: Imported scholarships require a meaningful verification_note before marking VERIFIED.';
+    END IF;
+    IF NEW.verification_status = 'VERIFIED' AND NEW.last_verified_date IS NULL THEN
+        SET NEW.last_verified_date = CURDATE();
+    END IF;
+END;</div>
+
+                    <h3>Transactions &amp; Two-Phase Locking (2PL)</h3>
                     <p>
                         The workbook import is wrapped in one transaction. If any statement
                         fails, the whole import is rolled back instead of leaving half the
-                        catalogue changed:
+                        catalogue changed. <code>database/queries.sql</code> also demonstrates
+                        <code>SET TRANSACTION ISOLATION LEVEL</code>, <code>SAVEPOINT</code>,
+                        and strict Two-Phase Locking with <code>SELECT ... FOR UPDATE</code>:
                     </p>
                     <div class="code-block">START TRANSACTION;
 -- delete only previously imported rows

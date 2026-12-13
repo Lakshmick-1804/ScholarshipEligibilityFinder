@@ -448,3 +448,126 @@ FROM information_schema.COLUMNS
 WHERE TABLE_SCHEMA = 'scholarship_db'
   AND DATA_TYPE = 'enum'
 ORDER BY TABLE_NAME, COLUMN_NAME;
+
+
+-- =====================================================================
+-- 10. RELATIONAL ALGEBRA SET OPERATIONS (Unit 3: UNION, INTERSECT, EXCEPT)
+-- =====================================================================
+-- Note: MySQL 8.0.31+ supports UNION, INTERSECT, and EXCEPT natively.
+
+-- Q34. UNION (∪): Active scholarships accepting EITHER KCET OR DCET.
+--      UNION removes duplicates automatically.
+SELECT s.id, s.name, s.application_status
+FROM scholarships s
+JOIN scholarship_admission_routes sar ON sar.scholarship_id = s.id
+JOIN admission_routes ar ON ar.id = sar.admission_route_id
+WHERE s.status = 'ACTIVE' AND ar.code = 'KCET'
+UNION
+SELECT s.id, s.name, s.application_status
+FROM scholarships s
+JOIN scholarship_admission_routes sar ON sar.scholarship_id = s.id
+JOIN admission_routes ar ON ar.id = sar.admission_route_id
+WHERE s.status = 'ACTIVE' AND ar.code = 'DCET'
+ORDER BY id;
+
+-- Q35. INTERSECT (∩): Active scholarships that BOTH support UG level
+--      AND belong to the GOVERNMENT category.
+SELECT s.id, s.name
+FROM scholarships s
+JOIN scholarship_levels sl ON sl.scholarship_id = s.id
+JOIN education_levels el ON el.id = sl.education_level_id
+WHERE s.status = 'ACTIVE' AND el.code = 'UG'
+INTERSECT
+SELECT s.id, s.name
+FROM scholarships s
+WHERE s.status = 'ACTIVE' AND s.government_category = 'GOVERNMENT'
+ORDER BY id;
+
+-- Q36. EXCEPT (−): Active scholarships accepting KCET EXCEPT those
+--      that also accept DCET (keeps KCET-only degree schemes).
+SELECT s.id, s.name
+FROM scholarships s
+JOIN scholarship_admission_routes sar ON sar.scholarship_id = s.id
+JOIN admission_routes ar ON ar.id = sar.admission_route_id
+WHERE s.status = 'ACTIVE' AND ar.code = 'KCET'
+EXCEPT
+SELECT s.id, s.name
+FROM scholarships s
+JOIN scholarship_admission_routes sar ON sar.scholarship_id = s.id
+JOIN admission_routes ar ON ar.id = sar.admission_route_id
+WHERE s.status = 'ACTIVE' AND ar.code = 'DCET'
+ORDER BY id;
+
+
+-- =====================================================================
+-- 11. ASSERTIONS (CHECK CONSTRAINTS) & TRIGGERS INVENTORY (Unit 2)
+-- =====================================================================
+
+-- Q37. Inspect all enforced CHECK constraints (row-level SQL assertions).
+SELECT CONSTRAINT_NAME, CHECK_CLAUSE
+FROM information_schema.CHECK_CONSTRAINTS
+WHERE CONSTRAINT_SCHEMA = DATABASE()
+ORDER BY CONSTRAINT_NAME;
+
+-- Q38. Inspect all active triggers in the current database.
+SELECT TRIGGER_NAME,
+       EVENT_MANIPULATION,
+       EVENT_OBJECT_TABLE,
+       ACTION_TIMING
+FROM information_schema.TRIGGERS
+WHERE TRIGGER_SCHEMA = DATABASE()
+ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION;
+
+-- Q39. Demonstration of Trigger + Assertion enforcement (commented out
+--      so running queries.sql never fails or alters live rows):
+--
+--   (a) Trigger assertion test — expected to FAIL with SQLSTATE '45000':
+--       UPDATE scholarships
+--       SET verification_status = 'VERIFIED'
+--       WHERE id = 58;
+--       -- Fails: "Assertion failed: Imported scholarships require a meaningful verification_note before marking VERIFIED."
+--
+--   (b) CHECK constraint test — expected to FAIL with Error 3819:
+--       INSERT INTO student_searches (education_level_id, marks_percentage, result_count)
+--       VALUES (14, 120.00, 0);
+--       -- Fails: Check constraint 'chk_searches_marks_range' is violated.
+--
+--   (c) Automatic trigger action test (safe inside a rolled-back transaction):
+--       START TRANSACTION;
+--       INSERT INTO student_searches (education_level_id, category, result_count)
+--       VALUES (14, '', 3);
+--       SELECT LAST_INSERT_ID() AS search_id, category
+--       FROM student_searches WHERE id = LAST_INSERT_ID();
+--       -- Trigger trg_student_searches_before_insert automatically sets category = 'General'.
+--       ROLLBACK;
+
+
+-- =====================================================================
+-- 12. TRANSACTION PROCESSING, ISOLATION & TWO-PHASE LOCKING (Unit 4)
+-- =====================================================================
+
+-- Q40. Demonstrate Isolation Level, SAVEPOINT, and Strict Two-Phase Locking
+--      (SELECT ... FOR UPDATE acquires an exclusive write lock held until
+--      COMMIT or ROLLBACK, guaranteeing serializable conflict-free updates).
+--
+-- SET TRANSACTION ISOLATION LEVEL REPEATABLE READ;
+-- START TRANSACTION;
+--
+-- -- Growing phase (2PL): acquire exclusive lock on row id = 58
+-- SELECT id, name, verification_status, last_verified_date
+-- FROM scholarships
+-- WHERE id = 58
+-- FOR UPDATE;
+--
+-- SAVEPOINT before_verify;
+--
+-- UPDATE scholarships
+-- SET verification_status = 'VERIFIED',
+--     verification_note   = 'Verified against official AICTE portal.'
+-- WHERE id = 58;
+--
+-- -- Undo only back to savepoint if needed:
+-- ROLLBACK TO SAVEPOINT before_verify;
+--
+-- -- Shrinking phase (2PL): release locks cleanly
+-- ROLLBACK;

@@ -21,7 +21,8 @@ const PAGE_SIZE = 12;
 const state = {
     page: 1,
     total: 0,
-    totalPages: 0
+    totalPages: 0,
+    savedIds: new Set()
 };
 
 const els = {
@@ -51,9 +52,54 @@ init();
 
 async function init() {
     bindEvents();
-    await loadMeta();
-    await loadResults();
+    await Promise.all([loadSavedIds(), loadMeta(), loadResults()]);
+    const openId = new URLSearchParams(window.location.search).get("id");
+    if (openId) {
+        openDetails(Number(openId));
+    }
 }
+
+async function loadSavedIds() {
+    const token = localStorage.getItem("scholarship_token");
+    if (!token) return;
+    try {
+        const res = await fetch(`${API_BASE}/saved-scholarships/ids`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+            const ids = await res.json();
+            ids.forEach(id => state.savedIds.add(Number(id)));
+        }
+    } catch {}
+}
+
+document.addEventListener("click", async function (event) {
+    const btn = event.target.closest(".btn-save-sch");
+    if (!btn) return;
+    const token = localStorage.getItem("scholarship_token");
+    if (!token) {
+        window.location.href = "auth.html";
+        return;
+    }
+    const id = Number(btn.dataset.saveId);
+    const isSaved = state.savedIds.has(id);
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API_BASE}/saved-scholarships/${id}`, {
+            method: isSaved ? "DELETE" : "POST",
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+            if (isSaved) state.savedIds.delete(id);
+            else state.savedIds.add(id);
+            document.querySelectorAll(`.btn-save-sch[data-save-id="${id}"]`).forEach(el => {
+                el.textContent = state.savedIds.has(id) ? "Saved ✓" : "Save Scholarship";
+            });
+        }
+    } finally {
+        btn.disabled = false;
+    }
+});
 
 function bindEvents() {
     els.form.addEventListener("submit", function (event) {
@@ -290,6 +336,10 @@ function buildCatalogueCard(item) {
             <button type="button" class="btn btn-secondary btn-details"
                     data-scholarship-id="${item.id}">
                 View details
+            </button>
+            <button type="button" class="btn btn-secondary btn-save-sch"
+                    data-save-id="${item.id}">
+                ${state.savedIds.has(Number(item.id)) ? "Saved ✓" : "Save Scholarship"}
             </button>
             ${applyHtml}
         </footer>

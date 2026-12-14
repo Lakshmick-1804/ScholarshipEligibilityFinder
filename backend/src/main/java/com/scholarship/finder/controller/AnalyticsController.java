@@ -1,5 +1,6 @@
 package com.scholarship.finder.controller;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -29,6 +30,7 @@ public class AnalyticsController {
         this.jdbc = jdbc;
     }
 
+    @Cacheable("analytics")
     @GetMapping
     public Map<String, Object> analytics() {
         Map<String, Object> response = new LinkedHashMap<>();

@@ -29,11 +29,12 @@
         <nav class="site-nav" aria-label="Main navigation">
             <a href="dashboard.html">Dashboard</a>
             <a href="index.html">Find Scholarships</a>
+            <a href="saved.html">Saved Scholarships</a>
+            <a href="deadlines.html">Deadline Tracker</a>
             <a href="browse.html">Browse</a>
             <a href="compare.html" class="is-active">Compare</a>
             <a href="analytics.html">Analytics</a>
             <a href="account.html">My Profile</a>
-            <a href="dbms.html">DBMS Concepts</a>
         </nav>
     </header>
 
@@ -61,21 +62,6 @@
 
         <p class="filter-status" id="cmp-status" role="status"></p>
         <div class="cmp-table-wrap" id="cmp-result"></div>
-
-        <details class="dbms-details">
-            <summary>DBMS Concepts Used in Comparison</summary>
-            <ul>
-                <li><strong>Tables:</strong> <code>scholarships</code>, <code>scholarship_levels</code>, <code>education_levels</code>, <code>scholarship_categories</code>, <code>categories</code>, <code>scholarship_documents</code>, <code>required_documents</code>.</li>
-                <li><strong>SQL Concepts:</strong> Multi-table <code>LEFT JOIN</code>, <code>WHERE s.id IN (:ids)</code>, <code>GROUP BY</code>, and <code>GROUP_CONCAT(DISTINCT ...)</code>.</li>
-            </ul>
-            <pre class="dbms-code">SELECT s.name, s.benefit_text, s.income_limit_text,
-       GROUP_CONCAT(DISTINCT rd.document_name SEPARATOR ', ') AS documents
-FROM scholarships s
-LEFT JOIN scholarship_documents sd ON sd.scholarship_id = s.id
-LEFT JOIN required_documents rd ON rd.id = sd.document_id
-WHERE s.id IN (?, ?)
-GROUP BY s.id;</pre>
-        </details>
     </main>
 
     <footer class="site-footer">

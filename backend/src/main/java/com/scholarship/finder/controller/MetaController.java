@@ -1,5 +1,6 @@
 package com.scholarship.finder.controller;
 
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,6 +26,7 @@ public class MetaController {
         this.jdbc = jdbc;
     }
 
+    @Cacheable("meta")
     @GetMapping
     public Map<String, Object> meta() {
         Map<String, Object> response = new LinkedHashMap<>();

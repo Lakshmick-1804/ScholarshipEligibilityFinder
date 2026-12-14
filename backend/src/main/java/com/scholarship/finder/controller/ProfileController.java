@@ -3,6 +3,7 @@ package com.scholarship.finder.controller;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -38,6 +39,7 @@ public class ProfileController {
         this.namedJdbc = namedJdbc;
     }
 
+    @Cacheable("institutions")
     @GetMapping("/institutions")
     public List<Map<String, Object>> institutions() {
         return jdbc.queryForList("""

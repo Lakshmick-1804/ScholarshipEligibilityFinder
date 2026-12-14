@@ -7,7 +7,6 @@ import com.scholarship.finder.service.MatchingService;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,27 +18,25 @@ import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Personalized Student Dashboard API.
- * Every statistic, recommendation, deadline list, and activity item is
- * queried live from MySQL.
+ * All counts, recommendations, saved items, and deadlines are queried from MySQL.
  */
 @RestController
 @RequestMapping("/api/dashboard")
 public class DashboardController {
 
     private final SessionService sessionService;
-    private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final MatchingService matchingService;
 
     public DashboardController(SessionService sessionService,
-                               JdbcTemplate jdbc,
                                NamedParameterJdbcTemplate namedJdbc,
                                MatchingService matchingService) {
         this.sessionService = sessionService;
-        this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.matchingService = matchingService;
     }
@@ -47,20 +44,19 @@ public class DashboardController {
     @GetMapping
     public Map<String, Object> dashboard(HttpServletRequest request) {
         User user = requireUser(request);
+        MapSqlParameterSource userParam = new MapSqlParameterSource("userId", user.getId());
         Map<String, Object> response = new LinkedHashMap<>();
 
-        // 1. Student profile joined with education level & institution
+        // 1. Student profile joined with education_levels and institutions
         Map<String, Object> student = namedJdbc.queryForMap("""
                 SELECT u.id,
                        u.full_name AS fullName,
                        u.email,
                        u.role,
-                       u.phone,
                        u.education_level_id AS educationLevelId,
                        el.display_name AS educationLevelName,
                        u.institution_id AS institutionId,
                        i.name AS institutionName,
-                       i.institution_type AS institutionType,
                        u.course,
                        u.current_class AS currentClass,
                        u.category,
@@ -69,15 +65,54 @@ public class DashboardController {
                 LEFT JOIN education_levels el ON el.id = u.education_level_id
                 LEFT JOIN institutions i ON i.id = u.institution_id
                 WHERE u.id = :userId
-                """, new MapSqlParameterSource("userId", user.getId()));
+                """, userParam);
         response.put("student", student);
 
-        // 2. Summary counts via stored procedure + profile matching
-        Map<String, Object> spSummary = jdbc.queryForMap(
-                "CALL sp_get_student_dashboard_summary(?)", user.getId());
+        // 2. Saved scholarships (private to this user)
+        List<Map<String, Object>> saved = namedJdbc.queryForList("""
+                SELECT s.id,
+                       s.name,
+                       s.provider_name AS providerName,
+                       s.benefit_text AS benefitText,
+                       s.amount_text AS amountText,
+                       s.application_status AS applicationStatus,
+                       s.application_deadline AS applicationDeadline,
+                       DATEDIFF(s.application_deadline, CURDATE()) AS daysRemaining,
+                       s.application_url AS applicationUrl,
+                       s.info_url AS infoUrl,
+                       ss.saved_at AS savedAt
+                FROM saved_scholarships ss
+                JOIN scholarships s ON s.id = ss.scholarship_id
+                WHERE ss.user_id = :userId
+                ORDER BY ss.saved_at DESC
+                """, userParam);
+        response.put("savedScholarships", saved);
 
-        List<ScholarshipResult> recommendations = Collections.emptyList();
-        long matchingProfileCount = 0;
+        Set<Integer> savedIds = saved.stream()
+                .map(row -> ((Number) row.get("id")).intValue())
+                .collect(Collectors.toSet());
+
+        // 3. Upcoming deadlines ONLY from the student's saved scholarships
+        List<Map<String, Object>> savedDeadlines = saved.stream()
+                .filter(row -> row.get("applicationDeadline") != null
+                        && row.get("daysRemaining") instanceof Number n
+                        && n.intValue() >= 0)
+                .sorted((a, b) -> Integer.compare(
+                        ((Number) a.get("daysRemaining")).intValue(),
+                        ((Number) b.get("daysRemaining")).intValue()))
+                .toList();
+        response.put("savedDeadlines", savedDeadlines);
+
+        // 4. Overview counts in a single fast SQL query
+        Map<String, Object> dbCounts = namedJdbc.queryForMap("""
+                SELECT
+                    (SELECT COUNT(*) FROM scholarships WHERE status = 'ACTIVE') AS totalScholarships,
+                    (SELECT COUNT(*) FROM notifications WHERE user_id = :userId AND is_read = 0) AS unreadNotifications
+                """, userParam);
+
+        // 5. Profile-matched recommendations
+        List<Map<String, Object>> recommendations = Collections.emptyList();
+        long matchingCount = 0;
         if (user.getEducationLevelId() != null) {
             StudentProfile profile = new StudentProfile();
             profile.setUserId(user.getId());
@@ -86,116 +121,40 @@ public class DashboardController {
             profile.setCategory(user.getCategory());
             profile.setCourseName(user.getCourse());
             profile.setCurrentClass(user.getCurrentClass());
-            recommendations = matchingService.search(profile);
-            matchingProfileCount = recommendations.stream()
+
+            List<ScholarshipResult> matched = matchingService.search(profile);
+            List<ScholarshipResult> relevant = matched.stream()
                     .filter(r -> !"NOT_ELIGIBLE".equalsIgnoreCase(r.getMatchStatus()))
-                    .count();
+                    .toList();
+            matchingCount = relevant.size();
+
+            String levelName = String.valueOf(student.getOrDefault("educationLevelName", ""));
+            recommendations = relevant.stream().limit(6).map(r -> {
+                Map<String, Object> card = new LinkedHashMap<>();
+                card.put("id", r.getId());
+                card.put("name", r.getName());
+                card.put("providerName", r.getProviderName());
+                card.put("benefitText", r.getBenefitText());
+                card.put("amountText", r.getAmountText());
+                card.put("applicationDeadline", r.getApplicationDeadline());
+                card.put("educationLevelName", levelName);
+                card.put("matchStatus", r.getMatchStatus());
+                card.put("reasons", r.getReasons());
+                card.put("applicationUrl", r.getApplicationUrl());
+                card.put("infoUrl", r.getInfoUrl());
+                card.put("isSaved", savedIds.contains(r.getId()));
+                return card;
+            }).toList();
         }
+        response.put("recommendations", recommendations);
 
         Map<String, Object> summary = new LinkedHashMap<>();
-        summary.put("totalScholarships", spSummary.get("total_scholarships"));
-        summary.put("governmentScholarships", spSummary.get("government_scholarships"));
-        summary.put("privateScholarships", spSummary.get("private_scholarships"));
-        summary.put("matchingProfile", matchingProfileCount);
-        summary.put("savedScholarships", spSummary.get("saved_scholarships"));
-        summary.put("upcomingDeadlines", spSummary.get("upcoming_deadlines"));
-        summary.put("checksRecorded", spSummary.get("checks_recorded"));
+        summary.put("totalScholarships", dbCounts.get("totalScholarships"));
+        summary.put("matchingLevel", matchingCount);
+        summary.put("savedScholarships", saved.size());
+        summary.put("savedUpcomingDeadlines", savedDeadlines.size());
+        summary.put("unreadNotifications", dbCounts.get("unreadNotifications"));
         response.put("summary", summary);
-
-        // 3. Personalized recommendations (top 8 relevant results)
-        response.put("recommendations", recommendations.stream().limit(8).toList());
-
-        // 4. Saved scholarships (M:N join)
-        response.put("savedScholarships", namedJdbc.queryForList("""
-                SELECT s.id,
-                       s.name,
-                       s.provider_name AS providerName,
-                       s.government_category AS governmentCategory,
-                       s.benefit_text AS benefitText,
-                       s.amount_text AS amountText,
-                       s.application_status AS applicationStatus,
-                       s.application_deadline AS applicationDeadline,
-                       s.application_url AS applicationUrl,
-                       ss.saved_at AS savedAt
-                FROM saved_scholarships ss
-                JOIN scholarships s ON s.id = ss.scholarship_id
-                WHERE ss.user_id = :userId
-                ORDER BY ss.saved_at DESC
-                """, new MapSqlParameterSource("userId", user.getId())));
-
-        // 5. Deadline tracker (upcoming, closed, unconfirmed from scholarships)
-        Map<String, Object> deadlines = new LinkedHashMap<>();
-        deadlines.put("upcoming", jdbc.queryForList("""
-                SELECT id, name, provider_name AS providerName,
-                       application_status AS applicationStatus,
-                       application_deadline AS applicationDeadline,
-                       days_remaining AS daysRemaining,
-                       verification_status AS verificationStatus,
-                       application_url AS applicationUrl
-                FROM v_upcoming_deadlines
-                LIMIT 10
-                """));
-        deadlines.put("closed", jdbc.queryForList("""
-                SELECT id, name, provider_name AS providerName,
-                       application_deadline AS applicationDeadline
-                FROM scholarships
-                WHERE status = 'ACTIVE' AND application_status = 'CLOSED'
-                ORDER BY application_deadline DESC, id
-                LIMIT 8
-                """));
-        deadlines.put("unconfirmed", jdbc.queryForList("""
-                SELECT id, name, provider_name AS providerName,
-                       academic_year AS academicYear
-                FROM scholarships
-                WHERE status = 'ACTIVE' AND application_deadline IS NULL
-                ORDER BY id
-                LIMIT 8
-                """));
-        response.put("deadlines", deadlines);
-
-        // 6. Recent database activity (saved, eligibility checks, searches)
-        response.put("recentActivity", namedJdbc.queryForList("""
-                SELECT activityType, title, detail, activityAt
-                FROM (
-                    SELECT 'SAVED' AS activityType,
-                           s.name AS title,
-                           'Saved scholarship' AS detail,
-                           ss.saved_at AS activityAt
-                    FROM saved_scholarships ss
-                    JOIN scholarships s ON s.id = ss.scholarship_id
-                    WHERE ss.user_id = :userId
-                    UNION ALL
-                    SELECT 'ELIGIBILITY' AS activityType,
-                           s.name AS title,
-                           CONCAT(er.eligibility_status, ' — ', LEFT(er.reason, 90)) AS detail,
-                           er.checked_at AS activityAt
-                    FROM eligibility_results er
-                    JOIN scholarships s ON s.id = er.scholarship_id
-                    WHERE er.user_id = :userId
-                    UNION ALL
-                    SELECT 'SEARCH' AS activityType,
-                           COALESCE(el.display_name, 'Scholarship Search') AS title,
-                           CONCAT(ss.result_count, ' results found') AS detail,
-                           ss.searched_at AS activityAt
-                    FROM student_searches ss
-                    LEFT JOIN education_levels el ON el.id = ss.education_level_id
-                    WHERE ss.user_id = :userId
-                ) combined
-                ORDER BY activityAt DESC
-                LIMIT 10
-                """, new MapSqlParameterSource("userId", user.getId())));
-
-        // 7. Reminders
-        response.put("reminders", namedJdbc.queryForList("""
-                SELECT r.scholarship_id AS scholarshipId,
-                       s.name AS scholarshipName,
-                       r.reminder_date AS reminderDate,
-                       r.reminder_status AS reminderStatus
-                FROM scholarship_reminders r
-                JOIN scholarships s ON s.id = r.scholarship_id
-                WHERE r.user_id = :userId
-                ORDER BY r.reminder_date ASC
-                """, new MapSqlParameterSource("userId", user.getId())));
 
         return response;
     }

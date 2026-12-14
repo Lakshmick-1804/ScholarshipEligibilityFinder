@@ -88,16 +88,75 @@ const els = {
 let levels = [];        // all levels loaded from the database
 let selectedId = null;  // id of the selected level, or null
 let statesLoaded = false;
+const savedIds = new Set();
 
 /* ---------------------------------------------------------------------
    START-UP
    --------------------------------------------------------------------- */
+loadSavedIds();
 loadLevels();
+
+async function loadSavedIds() {
+    const token = localStorage.getItem("scholarship_token");
+    if (!token) return;
+    try {
+        const res = await fetch(`${API_BASE}/saved-scholarships/ids`, {
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+            const ids = await res.json();
+            ids.forEach(id => savedIds.add(Number(id)));
+        }
+    } catch {}
+}
+
+document.addEventListener("click", async function (event) {
+    const btn = event.target.closest(".btn-save-sch");
+    if (!btn) return;
+    const token = localStorage.getItem("scholarship_token");
+    if (!token) {
+        window.location.href = "auth.html";
+        return;
+    }
+    const id = Number(btn.dataset.saveId);
+    const isSaved = savedIds.has(id);
+    btn.disabled = true;
+    try {
+        const res = await fetch(`${API_BASE}/saved-scholarships/${id}`, {
+            method: isSaved ? "DELETE" : "POST",
+            headers: { Authorization: `Bearer ${token}` }
+        });
+        if (res.ok) {
+            if (isSaved) savedIds.delete(id);
+            else savedIds.add(id);
+            document.querySelectorAll(`.btn-save-sch[data-save-id="${id}"]`).forEach(el => {
+                el.textContent = savedIds.has(id) ? "Saved ✓" : "Save Scholarship";
+            });
+        }
+    } finally {
+        btn.disabled = false;
+    }
+});
 
 /* ---------------------------------------------------------------------
    SCREEN 1 - LOAD AND RENDER LEVELS
    --------------------------------------------------------------------- */
 async function loadLevels() {
+    const cacheKey = "sef_levels_v1";
+    try {
+        const cached = sessionStorage.getItem(cacheKey);
+        if (cached) {
+            const parsed = JSON.parse(cached);
+            if (Date.now() - parsed.ts < 600000 && Array.isArray(parsed.data) && parsed.data.length) {
+                levels = parsed.data;
+                renderLevels();
+                showStatus("");
+                restoreSelection();
+                return;
+            }
+        }
+    } catch {}
+
     showStatus("Loading education levels…");
 
     try {
@@ -110,6 +169,7 @@ async function loadLevels() {
         }
 
         levels = await response.json();
+        try { sessionStorage.setItem(cacheKey, JSON.stringify({ ts: Date.now(), data: levels })); } catch {}
 
         if (!Array.isArray(levels) || levels.length === 0) {
             throw new Error("no education levels found");
@@ -878,6 +938,15 @@ function buildModalFooter(result) {
         );
     }
 
+    if (result.id) {
+        const isSaved = savedIds.has(Number(result.id));
+        buttons.push(
+            `<button type="button" class="btn btn-secondary btn-save-sch" data-save-id="${result.id}">
+                ${isSaved ? "Saved ✓" : "Save Scholarship"}
+            </button>`
+        );
+    }
+
     buttons.push(
         `<button type="button" class="btn btn-secondary" id="modal-close-bottom">
             Close
@@ -984,6 +1053,15 @@ function applySectionHtml(result) {
     const noticeHtml = notices
         .map(function (notice) { return `<p class="card-notice">${escapeHtml(notice)}</p>`; })
         .join("");
+
+    if (result.id) {
+        const isSaved = savedIds.has(Number(result.id));
+        buttons.push(`
+            <button type="button" class="btn btn-secondary btn-save-sch" data-save-id="${result.id}">
+                ${isSaved ? "Saved ✓" : "Save Scholarship"}
+            </button>
+        `);
+    }
 
     const buttonHtml = buttons.length
         ? `<div class="card-buttons">${buttons.join("")}</div>`

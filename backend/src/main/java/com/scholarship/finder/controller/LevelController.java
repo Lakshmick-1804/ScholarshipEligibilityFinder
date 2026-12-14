@@ -4,6 +4,7 @@ import com.scholarship.finder.model.EducationLevel;
 import com.scholarship.finder.model.State;
 import com.scholarship.finder.repository.EducationLevelRepository;
 import com.scholarship.finder.repository.StateRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -52,6 +53,7 @@ public class LevelController {
      *   [ { "id": 1, "code": "CLASS_1", "displayName": "Class 1",
      *       "category": "SCHOOL", "sortOrder": 1, "active": true }, ... ]
      */
+    @Cacheable("educationLevels")
     @GetMapping("/education-levels")
     public List<EducationLevel> getEducationLevels() {
         return educationLevelRepository.findByActiveTrueOrderBySortOrderAsc();
@@ -63,6 +65,7 @@ public class LevelController {
      * Returns all 37 rows (28 states + 8 UTs + All India) for the
      * dropdown on Screen 2.
      */
+    @Cacheable("states")
     @GetMapping("/states")
     public List<State> getStates() {
         return stateRepository.findAllByOrderByNameAsc();

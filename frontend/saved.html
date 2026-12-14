@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Saved Scholarships — Scholarship Eligibility Finder</title>
+    <link rel="manifest" href="manifest.json">
+    <link rel="stylesheet" href="style.css?v=9">
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">Your private saved scholarships stored in MySQL.</p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="index.html">Find Scholarships</a>
+            <a href="saved.html" class="is-active">Saved Scholarships</a>
+            <a href="deadlines.html">Deadline Tracker</a>
+            <a href="browse.html">Browse</a>
+            <a href="compare.html">Compare</a>
+            <a href="account.html">My Profile</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+        <div class="page-head">
+            <h2 class="page-title">My Saved Scholarships</h2>
+            <p class="page-subtitle">Saved scholarships stay linked to your account across devices and automatically appear in your Deadline Tracker.</p>
+        </div>
+
+        <p class="filter-status" id="saved-status" role="status">Loading saved scholarships…</p>
+        <div class="browse-grid" id="saved-grid"></div>
+
+        <details style="margin-top:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
+            <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Saved Scholarships</summary>
+            <p style="margin:0.5rem 0;font-size:0.9rem;">
+                <strong>Many-to-Many Junction Table:</strong> <code>saved_scholarships (user_id, scholarship_id, saved_at)</code> uses a composite <code>PRIMARY KEY (user_id, scholarship_id)</code> to prevent duplicates and Foreign Keys with <code>ON DELETE CASCADE</code>.<br>
+                <strong>SQL Operations:</strong> <code>INSERT IGNORE</code> on save, <code>JOIN</code> on read, and <code>DELETE</code> inside a transaction on removal.
+            </p>
+        </details>
+    </main>
+
+    <div class="modal-backdrop" id="detail-modal" hidden>
+        <div class="modal-box" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+            <div class="modal-head">
+                <h2 id="modal-title">Scholarship Details</h2>
+                <button class="modal-close" id="modal-close" type="button" aria-label="Close">✕</button>
+            </div>
+            <div class="modal-body" id="modal-body"></div>
+        </div>
+    </div>
+
+    <footer class="site-footer">
+        <p class="privacy">🔒 Saved scholarships are private to your account.</p>
+    </footer>
+
+    <script src="config.js?v=1"></script>
+    <script src="saved.js?v=1"></script>
+</body>
+</html>

@@ -1,39 +1,27 @@
-/* =====================================================================
-   Student Dashboard — live MySQL-backed controller
-   File: frontend/dashboard.js
-   ===================================================================== */
 const API_BASE = window.SCHOLARSHIP_API_BASE
     || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
         ? 'http://localhost:8080/api'
         : `http://${window.location.hostname}:8080/api`);
 
 const token = localStorage.getItem('scholarship_token');
-if (!token) {
-    window.location.replace('auth.html');
-}
+if (!token) window.location.replace('auth.html');
 
 const statusEl = document.getElementById('dash-status');
 const welcomeEl = document.getElementById('dash-welcome');
 const statsEl = document.getElementById('dash-stats');
-const recListEl = document.getElementById('rec-list');
+const recCardsEl = document.getElementById('rec-cards');
 const savedListEl = document.getElementById('saved-list');
 const deadlineListEl = document.getElementById('deadline-list');
-const activityListEl = document.getElementById('activity-list');
+const modalEl = document.getElementById('detail-modal');
+const modalBody = document.getElementById('modal-body');
 
-function esc(val) {
-    if (val === null || val === undefined) return '';
-    return String(val)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+function esc(v) {
+    if (v === null || v === undefined) return '';
+    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
 function authHeaders() {
-    return {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${token}`
-    };
+    return { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` };
 }
 
 async function loadDashboard() {
@@ -48,29 +36,26 @@ async function loadDashboard() {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
         statusEl.textContent = '';
-        renderWelcome(data.student || {});
+        renderWelcome(data.student || {}, data.summary || {});
         renderStats(data.summary || {});
         renderRecommendations(data.recommendations || [], data.student || {});
         renderSaved(data.savedScholarships || []);
-        renderDeadlines(data.deadlines || {});
-        renderActivity(data.recentActivity || []);
+        renderDeadlines(data.savedDeadlines || []);
     } catch (err) {
         statusEl.textContent = `Could not load dashboard (${err.message}).`;
     }
 }
 
-function renderWelcome(student) {
+function renderWelcome(student, summary) {
     welcomeEl.hidden = false;
     document.getElementById('welcome-name').textContent = `Welcome, ${student.fullName || 'Student'}`;
     const parts = [
         student.educationLevelName ? `Level: ${student.educationLevelName}` : 'Education level not set',
         student.course ? `Course: ${student.course}` : null,
-        student.currentClass ? `Class/Year: ${student.currentClass}` : null,
-        student.institutionName ? `Institution: ${student.institutionName}` : null,
-        student.category ? `Category: ${student.category}` : null,
-        student.stateName ? `State: ${student.stateName}` : null
+        student.institutionName ? `Institution: ${student.institutionName}` : null
     ].filter(Boolean);
     document.getElementById('welcome-profile').textContent = parts.join(' • ');
+    document.getElementById('notif-count').textContent = summary.unreadNotifications ?? 0;
 
     if (String(student.role || '').toUpperCase() === 'ADMIN') {
         const adminLink = document.getElementById('nav-admin');
@@ -80,159 +65,135 @@ function renderWelcome(student) {
 
 function renderStats(summary) {
     const cards = [
-        { label: 'Total Scholarships', value: summary.totalScholarships ?? 0 },
-        { label: 'Government', value: summary.governmentScholarships ?? 0 },
-        { label: 'Private', value: summary.privateScholarships ?? 0 },
-        { label: 'Matching Your Profile', value: summary.matchingProfile ?? 0 },
-        { label: 'Saved Scholarships', value: summary.savedScholarships ?? 0 },
-        { label: 'Upcoming Deadlines', value: summary.upcomingDeadlines ?? 0 }
+        { label: 'Total Scholarships Available', value: summary.totalScholarships ?? 0 },
+        { label: 'Matching Your Level', value: summary.matchingLevel ?? 0 },
+        { label: 'Saved by You', value: summary.savedScholarships ?? 0 },
+        { label: 'Upcoming Saved Deadlines', value: summary.savedUpcomingDeadlines ?? 0 }
     ];
     statsEl.innerHTML = cards.map(c => `
         <div class="stat-card">
-            <div class="stat-value">${esc(c.value)}</div>
-            <div class="stat-label">${esc(c.label)}</div>
+            <p class="stat-label">${esc(c.label)}</p>
+            <p class="stat-value">${esc(c.value)}</p>
         </div>
     `).join('');
 }
 
-function mapEligibilityBadge(status) {
-    if (status === 'POTENTIALLY_ELIGIBLE') return { text: 'Eligible (Potential)', cls: 'badge-ok' };
-    if (status === 'NOT_ELIGIBLE') return { text: 'Not Eligible', cls: 'badge-muted' };
+function statusBadge(matchStatus) {
+    if (matchStatus === 'POTENTIALLY_ELIGIBLE') return { text: 'Eligible (Potential)', cls: 'badge-ok' };
     return { text: 'Needs More Info', cls: 'badge-warn' };
 }
 
 function renderRecommendations(recs, student) {
     if (!student.educationLevelId) {
-        recListEl.innerHTML = `
-            <li class="dash-item">
-                <div class="dash-item-title">Complete your student profile</div>
-                <p class="dash-item-sub">Set your Education Level, Category, and Course in <a href="account.html">My Profile</a> to see personalized MySQL recommendations.</p>
-            </li>`;
+        recCardsEl.innerHTML = `
+            <div class="dash-card" style="grid-column:1/-1;">
+                <div>
+                    <strong>Complete your student profile</strong>
+                    <p class="dash-meta">Add your education level, course, and category in <a href="account.html">My Profile</a> to see personalized scholarship recommendations.</p>
+                </div>
+                <div class="dash-actions"><a class="btn btn-primary btn-sm" href="account.html">Set Up Profile</a></div>
+            </div>`;
         return;
     }
     if (!recs.length) {
-        recListEl.innerHTML = `<li class="dash-item">No scholarships matched your stored level yet. Try <a href="browse.html">Browse</a>.</li>`;
+        recCardsEl.innerHTML = `<div class="dash-card" style="grid-column:1/-1;">No matching scholarships found for your profile yet. Try <a href="browse.html">Browse</a>.</div>`;
         return;
     }
-    recListEl.innerHTML = recs.map(r => {
-        const b = mapEligibilityBadge(r.matchStatus);
-        const reason = (r.reasons && r.reasons.length) ? r.reasons[0] : 'Checked against scholarship rules.';
-        const link = r.applicationUrl || r.infoUrl;
+    recCardsEl.innerHTML = recs.map(r => {
+        const b = statusBadge(r.matchStatus);
+        const saved = !!r.isSaved;
         return `
-            <li class="dash-item">
-                <div class="dash-item-head">
-                    <span class="dash-item-title">${esc(r.name)}</span>
-                    <span class="badge-pill ${b.cls}">${esc(b.text)}</span>
+            <article class="dash-card">
+                <div>
+                    <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:flex-start;">
+                        <strong>${esc(r.name)}</strong>
+                        <span class="badge-pill ${b.cls}">${esc(b.text)}</span>
+                    </div>
+                    <p class="dash-meta">${esc(r.providerName)} • ${esc(r.educationLevelName || '')}</p>
+                    <p class="dash-meta">${esc(r.benefitText || r.amountText || 'See details for benefits')}</p>
+                    <p class="dash-meta">Deadline: <strong>${esc(r.applicationDeadline || 'Not confirmed')}</strong></p>
                 </div>
-                <div class="dash-item-sub">${esc(r.providerName)} • ${esc(r.governmentCategory || 'Scheme')} • Deadline: ${esc(r.applicationDeadline || 'Not confirmed')}</div>
-                <div class="dash-item-sub">${esc(r.benefitText || r.amountText || '')}</div>
-                <div class="dash-item-sub"><em>Reason:</em> ${esc(reason)}</div>
                 <div class="dash-actions">
-                    <button class="btn btn-sm" type="button" onclick="saveScholarship(${r.id})">Save</button>
-                    ${link ? `<a class="btn btn-primary btn-sm" href="${esc(link)}" target="_blank" rel="noopener">Official Link</a>` : ''}
+                    <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${r.id})">View Details</button>
+                    <button class="btn btn-secondary btn-sm" type="button" onclick="toggleSave(${r.id}, ${saved})">${saved ? 'Saved ✓' : 'Save Scholarship'}</button>
                 </div>
-            </li>`;
+            </article>`;
     }).join('');
 }
 
 function renderSaved(saved) {
     if (!saved.length) {
-        savedListEl.innerHTML = `<li class="dash-item">You have not saved any scholarships yet. Save one from Recommendations or <a href="browse.html">Browse</a>.</li>`;
+        savedListEl.innerHTML = `<li class="dash-item">You haven't saved any scholarships yet. Save scholarships from Recommendations or <a href="index.html">Find Scholarships</a>.</li>`;
         return;
     }
-    savedListEl.innerHTML = saved.map(s => `
+    savedListEl.innerHTML = saved.slice(0, 5).map(s => `
         <li class="dash-item">
-            <div class="dash-item-head">
-                <span class="dash-item-title">${esc(s.name)}</span>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:flex-start;">
+                <strong>${esc(s.name)}</strong>
                 <span class="badge-pill">${esc(s.applicationStatus)}</span>
             </div>
-            <div class="dash-item-sub">${esc(s.providerName)} • Deadline: ${esc(s.applicationDeadline || 'Unconfirmed')}</div>
+            <div class="dash-meta">${esc(s.providerName)} • ${esc(s.amountText || s.benefitText || '')}</div>
+            <div class="dash-meta">Deadline: ${esc(s.applicationDeadline || 'Not confirmed')} • Saved: ${esc(String(s.savedAt || '').slice(0, 10))}</div>
             <div class="dash-actions">
-                ${(s.applicationUrl || s.infoUrl) ? `<a class="btn btn-primary btn-sm" href="${esc(s.applicationUrl || s.infoUrl)}" target="_blank" rel="noopener">Open</a>` : ''}
-                <button class="btn btn-secondary btn-sm" type="button" onclick="removeSaved(${s.id})">Remove</button>
+                <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${s.id})">View Details</button>
+                <button class="btn btn-secondary btn-sm" type="button" onclick="toggleSave(${s.id}, true)">Remove</button>
             </div>
         </li>
     `).join('');
 }
 
 function renderDeadlines(deadlines) {
-    const items = [];
-    (deadlines.upcoming || []).forEach(d => {
-        items.push(`
-            <li class="dash-item">
-                <div class="dash-item-head">
-                    <span class="dash-item-title">${esc(d.name)}</span>
-                    <span class="badge-pill badge-ok">${esc(d.daysRemaining)} days left</span>
-                </div>
-                <div class="dash-item-sub">${esc(d.providerName)} • Closes: ${esc(d.applicationDeadline)}</div>
-                <div class="dash-actions">
-                    <button class="btn btn-sm" type="button" onclick="setReminder(${d.id}, '${esc(d.applicationDeadline)}')">Remind Me</button>
-                </div>
-            </li>`);
-    });
-    (deadlines.closed || []).slice(0, 3).forEach(d => {
-        items.push(`
-            <li class="dash-item">
-                <div class="dash-item-head">
-                    <span class="dash-item-title">${esc(d.name)}</span>
-                    <span class="badge-pill badge-muted">CLOSED</span>
-                </div>
-                <div class="dash-item-sub">${esc(d.providerName)} • Closed: ${esc(d.applicationDeadline || 'Past cycle')}</div>
-            </li>`);
-    });
-    (deadlines.unconfirmed || []).slice(0, 3).forEach(d => {
-        items.push(`
-            <li class="dash-item">
-                <div class="dash-item-head">
-                    <span class="dash-item-title">${esc(d.name)}</span>
-                    <span class="badge-pill badge-warn">DATE UNCONFIRMED</span>
-                </div>
-                <div class="dash-item-sub">${esc(d.providerName)} • ${esc(d.academicYear || 'Check official portal')}</div>
-            </li>`);
-    });
-    deadlineListEl.innerHTML = items.length ? items.join('') : `<li class="dash-item">No deadline records found.</li>`;
-}
-
-function renderActivity(activity) {
-    if (!activity.length) {
-        activityListEl.innerHTML = `<li class="dash-item">No recent activity yet. Run an eligibility check or save a scholarship.</li>`;
+    if (!deadlines.length) {
+        deadlineListEl.innerHTML = `<li class="dash-item">You haven't saved any scholarships with upcoming deadlines yet. <a href="browse.html">Explore scholarships</a> to track their deadlines.</li>`;
         return;
     }
-    activityListEl.innerHTML = activity.map(a => `
+    deadlineListEl.innerHTML = deadlines.slice(0, 5).map(d => `
         <li class="dash-item">
-            <div class="dash-item-head">
-                <span class="dash-item-title">${esc(a.title)}</span>
-                <span class="badge-pill">${esc(a.activityType)}</span>
+            <div style="display:flex;justify-content:space-between;gap:0.5rem;align-items:flex-start;">
+                <strong>${esc(d.name)}</strong>
+                <span class="badge-pill badge-ok">${esc(d.daysRemaining)} day(s) left</span>
             </div>
-            <div class="dash-item-sub">${esc(a.detail)}</div>
+            <div class="dash-meta">${esc(d.providerName)} • Closes ${esc(d.applicationDeadline)}</div>
+            <div class="dash-actions">
+                <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${d.id})">View Details</button>
+            </div>
         </li>
     `).join('');
 }
 
-window.saveScholarship = async function (id) {
-    await fetch(`${API_BASE}/saved-scholarships/${id}`, { method: 'POST', headers: authHeaders() });
+window.toggleSave = async function (id, currentlySaved) {
+    const method = currentlySaved ? 'DELETE' : 'POST';
+    await fetch(`${API_BASE}/saved-scholarships/${id}`, { method, headers: authHeaders() });
     loadDashboard();
 };
 
-window.removeSaved = async function (id) {
-    await fetch(`${API_BASE}/saved-scholarships/${id}`, { method: 'DELETE', headers: authHeaders() });
-    loadDashboard();
+window.openDetails = async function (id) {
+    modalEl.hidden = false;
+    modalBody.innerHTML = '<p>Loading details…</p>';
+    try {
+        const res = await fetch(`${API_BASE}/scholarships/${id}`);
+        const d = await res.json();
+        document.getElementById('modal-title').textContent = d.name || 'Scholarship Details';
+        const link = d.applicationUrl || d.infoUrl;
+        modalBody.innerHTML = `
+            <p><strong>Provider:</strong> ${esc(d.providerName)}</p>
+            <p><strong>Benefits:</strong> ${esc(d.benefitText || d.amountText || '—')}</p>
+            <p><strong>Eligibility:</strong> ${esc(d.eligibilityText || '—')}</p>
+            <p><strong>Income Limit:</strong> ${esc(d.incomeLimitText || '—')}</p>
+            <p><strong>Deadline:</strong> ${esc(d.applicationDeadline || 'Not confirmed')} (${esc(d.applicationStatus)})</p>
+            <p><strong>Documents:</strong> ${esc(d.requiredDocuments || '—')}</p>
+            ${link ? `<p><a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener">Open Official Portal ↗</a></p>` : ''}
+        `;
+    } catch (e) {
+        modalBody.innerHTML = `<p>Could not load details (${esc(e.message)}).</p>`;
+    }
 };
 
-window.setReminder = async function (id, dateStr) {
-    await fetch(`${API_BASE}/reminders`, {
-        method: 'POST',
-        headers: authHeaders(),
-        body: JSON.stringify({ scholarshipId: id, reminderDate: dateStr })
-    });
-    statusEl.textContent = 'Deadline reminder saved in MySQL.';
-    loadDashboard();
-};
+document.getElementById('modal-close').addEventListener('click', () => { modalEl.hidden = true; });
+modalEl.addEventListener('click', (e) => { if (e.target === modalEl) modalEl.hidden = true; });
 
 document.getElementById('dash-logout').addEventListener('click', async () => {
-    try {
-        await fetch(`${API_BASE}/auth/logout`, { method: 'POST', headers: authHeaders() });
-    } catch {}
+    try { await fetch(`${API_BASE}/auth/logout`, { method: 'POST', headers: authHeaders() }); } catch {}
     localStorage.removeItem('scholarship_token');
     localStorage.removeItem('scholarship_user');
     window.location.replace('auth.html');

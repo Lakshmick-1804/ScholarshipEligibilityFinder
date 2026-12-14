@@ -3,6 +3,7 @@ package com.scholarship.finder.controller;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -77,6 +78,7 @@ public class AdminController {
 
     @PostMapping("/scholarships")
     @Transactional
+    @CacheEvict(value = {"meta", "analytics"}, allEntries = true)
     public ResponseEntity<Map<String, Object>> createScholarship(@RequestBody Map<String, Object> body,
                                                                  HttpServletRequest request) {
         requireAdmin(request);
@@ -120,6 +122,7 @@ public class AdminController {
 
     @PutMapping("/scholarships/{id}")
     @Transactional
+    @CacheEvict(value = {"meta", "analytics"}, allEntries = true)
     public ResponseEntity<Map<String, Object>> updateScholarship(@PathVariable int id,
                                                                  @RequestBody Map<String, Object> body,
                                                                  HttpServletRequest request) {
@@ -158,6 +161,7 @@ public class AdminController {
 
     @DeleteMapping("/scholarships/{id}")
     @Transactional
+    @CacheEvict(value = {"meta", "analytics"}, allEntries = true)
     public ResponseEntity<Map<String, Object>> archiveScholarship(@PathVariable int id,
                                                                   HttpServletRequest request) {
         requireAdmin(request);

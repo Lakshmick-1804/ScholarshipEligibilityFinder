@@ -13,7 +13,17 @@
             <span class="brand-mark" aria-hidden="true">🎓</span>
             <h1>Scholarship Eligibility Finder</h1>
         </div>
-        <p class="tagline">Manage your sign-in methods and account security.</p>
+        <p class="tagline">Manage your profile, sign-in methods, and account security.</p>
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="index.html">Find Scholarships</a>
+            <a href="saved.html">Saved Scholarships</a>
+            <a href="deadlines.html">Deadline Tracker</a>
+            <a href="browse.html">Browse</a>
+            <a href="compare.html">Compare</a>
+            <a href="analytics.html">Analytics</a>
+            <a href="account.html" class="is-active">My Profile</a>
+        </nav>
     </header>
 
     <main class="container">
@@ -128,11 +138,6 @@
                         <button class="btn btn-secondary" id="logout-btn" type="button">Logout</button>
                     </div>
                 </div>
-
-                <details style="margin-top:1rem;font-size:0.88rem;">
-                    <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Student Profile</summary>
-                    <p style="margin:0.5rem 0;">Uses <code>UPDATE users SET ... WHERE id = ?</code> with Foreign Keys <code>education_level_id → education_levels(id)</code> and <code>institution_id → institutions(id)</code> (<code>ON DELETE SET NULL</code>).</p>
-                </details>
 
                 <div class="auth-form">
                     <p class="auth-error" id="account-error" role="alert" aria-live="polite" hidden></p>

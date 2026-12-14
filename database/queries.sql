@@ -571,3 +571,39 @@ ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION;
 --
 -- -- Shrinking phase (2PL): release locks cleanly
 -- ROLLBACK;
+
+
+-- =====================================================================
+-- 13. AUTHENTICATION, SESSIONS & PASSWORD RESET TABLES
+-- =====================================================================
+
+-- Q41. View registered user accounts (never select password_hash).
+SELECT id,
+       full_name,
+       email,
+       auth_provider,
+       created_at,
+       last_login_at
+FROM users
+ORDER BY id;
+
+-- Q42. Active login sessions joined with user details.
+SELECT s.id AS session_id,
+       u.id AS user_id,
+       u.full_name,
+       u.email,
+       s.created_at,
+       s.expires_at
+FROM user_sessions s
+JOIN users u ON u.id = s.user_id
+ORDER BY s.created_at DESC;
+
+-- Q43. Password-reset requests joined with user details.
+SELECT pr.id AS reset_id,
+       u.email,
+       pr.created_at,
+       pr.expires_at,
+       pr.used_at
+FROM password_reset_tokens pr
+JOIN users u ON u.id = pr.user_id
+ORDER BY pr.created_at DESC;

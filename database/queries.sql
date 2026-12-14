@@ -581,9 +581,9 @@ ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION;
 SELECT id,
        full_name,
        email,
-       auth_provider,
+       provider,
        created_at,
-       last_login_at
+       updated_at
 FROM users
 ORDER BY id;
 

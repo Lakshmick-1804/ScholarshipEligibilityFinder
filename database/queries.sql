@@ -537,7 +537,7 @@ ORDER BY EVENT_OBJECT_TABLE, ACTION_TIMING, EVENT_MANIPULATION;
 --       INSERT INTO student_searches (education_level_id, category, result_count)
 --       VALUES (14, '', 3);
 --       SELECT LAST_INSERT_ID() AS search_id, category
---       FROM student_searches WHERE id = LAST_INSERT_ID();
+--       FROM student_searches WHERE search_id = LAST_INSERT_ID();
 --       -- Trigger trg_student_searches_before_insert automatically sets category = 'General'.
 --       ROLLBACK;
 

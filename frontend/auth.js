@@ -90,7 +90,7 @@ function saveSession(data) {
 }
 
 function goToApp() {
-    window.location.href = 'index.html';
+    window.location.href = 'dashboard.html';
 }
 
 /* ---------------------------------------------------------------------

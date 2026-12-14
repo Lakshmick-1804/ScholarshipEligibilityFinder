@@ -119,17 +119,71 @@ async function loadAccount() {
     }
 
     try {
-        const data = await api('/auth/me', { method: 'GET' });
-        updateStoredUser(data.user);
+        const [meData, profData, levels, insts] = await Promise.all([
+            api('/auth/me', { method: 'GET' }),
+            api('/profile', { method: 'GET' }),
+            fetch(`${API_BASE}/education-levels`).then(r => r.json()),
+            fetch(`${API_BASE}/institutions`).then(r => r.json())
+        ]);
+        updateStoredUser(meData.user);
         loading.hidden = true;
         content.hidden = false;
         renderUser();
+        populateProfileForm(profData, levels, insts);
     } catch (error) {
         if (error.message !== 'Your session has expired.') {
             showFatal('Could not load your account. Is the backend running?');
         }
     }
 }
+
+function populateProfileForm(prof, levels, insts) {
+    const levelSel = document.getElementById('prof-level');
+    const instSel = document.getElementById('prof-institution');
+    levelSel.innerHTML = `<option value="">-- Select level --</option>` +
+        (levels || []).map(l => `<option value="${l.id}">${l.displayName}</option>`).join('');
+    instSel.innerHTML = `<option value="">-- Select institution --</option>` +
+        (insts || []).map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+
+    document.getElementById('prof-name').value = prof.fullName || '';
+    levelSel.value = prof.educationLevelId || '';
+    instSel.value = prof.institutionId || '';
+    document.getElementById('prof-course').value = prof.course || '';
+    document.getElementById('prof-class').value = prof.currentClass || '';
+    document.getElementById('prof-category').value = prof.category || '';
+    document.getElementById('prof-state').value = prof.stateName || '';
+    document.getElementById('prof-phone').value = prof.phone || '';
+}
+
+document.getElementById('profile-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const errEl = document.getElementById('profile-error');
+    const okEl = document.getElementById('profile-success');
+    const btn = document.getElementById('profile-btn');
+    errEl.textContent = '';
+    okEl.textContent = '';
+    btn.disabled = true;
+    try {
+        const res = await api('/profile', {
+            method: 'PUT',
+            body: JSON.stringify({
+                fullName: document.getElementById('prof-name').value,
+                educationLevelId: document.getElementById('prof-level').value || null,
+                institutionId: document.getElementById('prof-institution').value || null,
+                course: document.getElementById('prof-course').value,
+                currentClass: document.getElementById('prof-class').value,
+                category: document.getElementById('prof-category').value,
+                stateName: document.getElementById('prof-state').value,
+                phone: document.getElementById('prof-phone').value
+            })
+        });
+        okEl.textContent = res.message || 'Student profile saved.';
+    } catch (err) {
+        errEl.textContent = err.message;
+    } finally {
+        btn.disabled = false;
+    }
+});
 
 passwordForm.addEventListener('submit', async event => {
     event.preventDefault();

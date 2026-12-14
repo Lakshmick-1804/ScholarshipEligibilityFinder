@@ -42,6 +42,55 @@
                     </div>
 
                     <div class="account-section">
+                        <h3 class="account-section-title">Student Profile (used for Dashboard Recommendations)</h3>
+                        <form id="profile-form" novalidate>
+                            <div class="form-group">
+                                <label for="prof-name">Full name</label>
+                                <input type="text" id="prof-name" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-level">Education level</label>
+                                <select id="prof-level" style="width:100%;padding:0.55rem;border:1px solid var(--border);border-radius:8px;"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-institution">Institution</label>
+                                <select id="prof-institution" style="width:100%;padding:0.55rem;border:1px solid var(--border);border-radius:8px;"></select>
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-course">Course / Branch</label>
+                                <input type="text" id="prof-course" placeholder="e.g. B.E. Computer Science">
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-class">Current class or academic year</label>
+                                <input type="text" id="prof-class" placeholder="e.g. 2nd year / Class 12">
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-category">Category</label>
+                                <select id="prof-category" style="width:100%;padding:0.55rem;border:1px solid var(--border);border-radius:8px;">
+                                    <option value="">-- Select --</option>
+                                    <option value="General">General</option>
+                                    <option value="OBC">OBC</option>
+                                    <option value="SC">SC</option>
+                                    <option value="ST">ST</option>
+                                    <option value="EWS">EWS</option>
+                                    <option value="Minority">Minority</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-state">State</label>
+                                <input type="text" id="prof-state" placeholder="e.g. Karnataka">
+                            </div>
+                            <div class="form-group">
+                                <label for="prof-phone">Phone (optional)</label>
+                                <input type="text" id="prof-phone" placeholder="10-digit mobile">
+                            </div>
+                            <p class="auth-error" id="profile-error" role="alert"></p>
+                            <p class="auth-success" id="profile-success" role="status"></p>
+                            <button class="btn btn-primary btn-full" id="profile-btn" type="submit">Save student profile</button>
+                        </form>
+                    </div>
+
+                    <div class="account-section">
                         <h3 class="account-section-title">Password sign-in</h3>
                         <p class="account-help" id="password-help"></p>
 
@@ -74,10 +123,16 @@
                     </div>
 
                     <div class="account-actions">
-                        <a class="btn" href="index.html">Back to search</a>
+                        <a class="btn btn-primary" href="dashboard.html">Go to Dashboard</a>
+                        <a class="btn" href="index.html">Find Scholarships</a>
                         <button class="btn btn-secondary" id="logout-btn" type="button">Logout</button>
                     </div>
                 </div>
+
+                <details style="margin-top:1rem;font-size:0.88rem;">
+                    <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Student Profile</summary>
+                    <p style="margin:0.5rem 0;">Uses <code>UPDATE users SET ... WHERE id = ?</code> with Foreign Keys <code>education_level_id → education_levels(id)</code> and <code>institution_id → institutions(id)</code> (<code>ON DELETE SET NULL</code>).</p>
+                </details>
 
                 <div class="auth-form">
                     <p class="auth-error" id="account-error" role="alert" aria-live="polite" hidden></p>

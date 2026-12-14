@@ -378,9 +378,12 @@ els.form.addEventListener("submit", async function (event) {
     els.searchBtn.textContent = "Searching…";
 
     try {
+        const token = localStorage.getItem("scholarship_token");
+        const headers = { "Content-Type": "application/json" };
+        if (token) headers["Authorization"] = `Bearer ${token}`;
         const response = await fetch(`${API_BASE}/scholarships/search`, {
             method: "POST",
-            headers: { "Content-Type": "application/json" },
+            headers,
             body: JSON.stringify(payload)
         });
 

@@ -26,6 +26,7 @@ public class AuthResponse {
         private String fullName;
         private String email;
         private String provider;
+        private String role;
         private boolean hasPassword;
         private boolean googleLinked;
 
@@ -59,6 +60,14 @@ public class AuthResponse {
 
         public void setProvider(String provider) {
             this.provider = provider;
+        }
+
+        public String getRole() {
+            return role;
+        }
+
+        public void setRole(String role) {
+            this.role = role;
         }
 
         public boolean isHasPassword() {

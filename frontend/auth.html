@@ -127,6 +127,14 @@
                 🔒 We never ask for your Aadhaar number, bank details or passwords for other sites.
                 Local passwords are stored only as salted PBKDF2 hashes.
             </p>
+
+            <details style="margin-top:0.75rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.75rem 1rem;font-size:0.86rem;">
+                <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Registration &amp; Login</summary>
+                <p style="margin:0.5rem 0;">
+                    <strong>Registration:</strong> <code>INSERT INTO users</code> with <code>PRIMARY KEY (id)</code>, <code>UNIQUE (email)</code>, and <code>NOT NULL</code>.<br>
+                    <strong>Login &amp; Sessions:</strong> <code>SELECT ... FROM users WHERE email = ?</code> + <code>INSERT INTO user_sessions</code> (<code>FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE</code>).
+                </p>
+            </details>
         </section>
     </main>
 

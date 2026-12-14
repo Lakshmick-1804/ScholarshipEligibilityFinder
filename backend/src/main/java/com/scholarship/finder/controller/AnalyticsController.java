@@ -192,6 +192,22 @@ public class AnalyticsController {
                 """);
         response.put("classCoverage", coverage);
 
+        response.put("byCategory", jdbc.queryForList("""
+                SELECT category_name AS categoryName,
+                       scholarship_count AS scholarshipCount
+                FROM v_category_scholarship_counts
+                """));
+
+        response.put("benefitStats", jdbc.queryForMap("""
+                SELECT COUNT(amount_max) AS numericCount,
+                       MIN(COALESCE(amount_min, amount_max)) AS minAmount,
+                       MAX(amount_max) AS maxAmount,
+                       ROUND(AVG(amount_max), 0) AS avgMaxAmount
+                FROM scholarships
+                WHERE status = 'ACTIVE'
+                  AND amount_max IS NOT NULL
+                """));
+
         return response;
     }
 

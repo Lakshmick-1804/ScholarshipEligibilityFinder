@@ -23,6 +23,7 @@ const els = {
     scholarshipType: document.getElementById("chart-scholarship-type"),
     income: document.getElementById("chart-income"),
     topProviders: document.getElementById("chart-top-providers"),
+    categories: document.getElementById("chart-categories"),
     deadlines: document.querySelector("#table-deadlines tbody"),
     verified: document.querySelector("#table-verified tbody"),
     coverage: document.querySelector("#table-coverage tbody")
@@ -92,6 +93,11 @@ function renderStats(data) {
             label: "Official sources",
             value: number(totals.officialSources),
             note: "distinct source codes linked"
+        },
+        {
+            label: "Numeric benefit avg",
+            value: data.benefitStats && data.benefitStats.avgMaxAmount ? `₹${number(data.benefitStats.avgMaxAmount)}` : "—",
+            note: data.benefitStats ? `MIN ₹${number(data.benefitStats.minAmount)} · MAX ₹${number(data.benefitStats.maxAmount)} (${number(data.benefitStats.numericCount)} schemes)` : ""
         }
     ];
 
@@ -158,6 +164,11 @@ function renderCharts(data) {
 
     renderBars(els.topProviders, data.topProviders || [],
         row => row.providerName,
+        row => row.scholarshipCount,
+        () => "");
+
+    renderBars(els.categories, data.byCategory || [],
+        row => row.categoryName,
         row => row.scholarshipCount,
         () => "");
 }

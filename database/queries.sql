@@ -607,3 +607,40 @@ SELECT pr.id AS reset_id,
 FROM password_reset_tokens pr
 JOIN users u ON u.id = pr.user_id
 ORDER BY pr.created_at DESC;
+
+
+-- =====================================================================
+-- 14. DASHBOARD, SAVED SCHOLARSHIPS, DOCUMENTS, REMINDERS & PROCEDURES
+-- =====================================================================
+
+-- Q44. Stored Procedure: live student dashboard summary counts.
+CALL sp_get_student_dashboard_summary(1);
+
+-- Q45. Stored Function + View: upcoming deadlines with days remaining.
+SELECT id, name, provider_name, application_deadline,
+       fn_days_until_deadline(application_deadline) AS days_left
+FROM v_upcoming_deadlines;
+
+-- Q46. Category distribution via View (v_category_scholarship_counts).
+SELECT category_name, scholarship_count
+FROM v_category_scholarship_counts;
+
+-- Q47. Many-to-Many: Required documents per scholarship (first 10).
+SELECT s.id,
+       s.name,
+       GROUP_CONCAT(rd.document_name ORDER BY rd.document_name SEPARATOR ', ') AS required_docs
+FROM scholarships s
+JOIN scholarship_documents sd ON sd.scholarship_id = s.id
+JOIN required_documents rd ON rd.id = sd.document_id
+GROUP BY s.id, s.name
+ORDER BY s.id
+LIMIT 10;
+
+-- Q48. Numeric benefit statistics (only schemes with numeric amount_max).
+SELECT COUNT(amount_max) AS numeric_schemes,
+       MIN(COALESCE(amount_min, amount_max)) AS min_amount,
+       MAX(amount_max) AS max_amount,
+       ROUND(AVG(amount_max), 0) AS avg_max_amount
+FROM scholarships
+WHERE status = 'ACTIVE'
+  AND amount_max IS NOT NULL;

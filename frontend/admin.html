@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Management — Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+    <style>
+        .admin-grid { display: grid; gap: 1.25rem; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom: 1.5rem; }
+        .admin-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; box-shadow: var(--shadow-sm); }
+        .admin-form { display: grid; gap: 0.75rem; }
+        .admin-form label { font-size: 0.85rem; font-weight: 600; display: block; margin-bottom: 0.25rem; }
+        .admin-form input, .admin-form select, .admin-form textarea { width: 100%; padding: 0.5rem 0.65rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.9rem; }
+        .admin-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+        .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .admin-table th, .admin-table td { border-bottom: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; }
+        .admin-table th { background: #f8fafc; }
+        .dbms-details { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+        .dbms-details summary { cursor: pointer; font-weight: 600; color: var(--brand-dark); }
+        .dbms-code { background: #0f172a; color: #e2e8f0; padding: 0.85rem 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">Role-protected Admin Panel for scholarships, rules, providers, and verification.</p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="index.html">Find Scholarships</a>
+            <a href="browse.html">Browse</a>
+            <a href="compare.html">Compare</a>
+            <a href="analytics.html">Analytics</a>
+            <a href="account.html">My Profile</a>
+            <a href="admin.html" class="is-active">Admin</a>
+            <a href="dbms.html">DBMS Concepts</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+        <h2 class="page-title">Admin Management</h2>
+        <p class="filter-status" id="admin-status" role="status">Verifying admin authorization…</p>
+
+        <div id="admin-content" hidden>
+            <div class="admin-grid">
+                <section class="admin-card">
+                    <h3>Add New Scholarship</h3>
+                    <form class="admin-form" id="add-scholarship-form">
+                        <div><label>Name</label><input id="s-name" required></div>
+                        <div><label>Provider Name</label><input id="s-provider" required></div>
+                        <div><label>Type</label>
+                            <select id="s-gov">
+                                <option value="GOVERNMENT">GOVERNMENT</option>
+                                <option value="PRIVATE">PRIVATE</option>
+                            </select>
+                        </div>
+                        <div><label>Description</label><textarea id="s-desc" rows="2" required></textarea></div>
+                        <div><label>Benefit Text</label><input id="s-benefit"></div>
+                        <div><label>Application Status</label>
+                            <select id="s-app-status">
+                                <option value="OPEN">OPEN</option>
+                                <option value="CLOSED">CLOSED</option>
+                                <option value="UNKNOWN">UNKNOWN</option>
+                            </select>
+                        </div>
+                        <div><label>Application Deadline</label><input id="s-deadline" type="date"></div>
+                        <div><label>Official URL</label><input id="s-url" type="url" placeholder="https://..."></div>
+                        <button class="btn btn-primary" type="submit">Insert Scholarship</button>
+                    </form>
+                </section>
+
+                <section class="admin-card">
+                    <h3>Update Verification / Deadline</h3>
+                    <form class="admin-form" id="update-scholarship-form">
+                        <div><label>Scholarship</label><select id="u-id"></select></div>
+                        <div><label>Application Status</label>
+                            <select id="u-app-status">
+                                <option value="OPEN">OPEN</option>
+                                <option value="CLOSED">CLOSED</option>
+                                <option value="UPCOMING">UPCOMING</option>
+                                <option value="UNKNOWN">UNKNOWN</option>
+                            </select>
+                        </div>
+                        <div><label>Deadline</label><input id="u-deadline" type="date"></div>
+                        <div><label>Verification Status</label>
+                            <select id="u-ver-status">
+                                <option value="TO_BE_REVERIFIED">TO_BE_REVERIFIED</option>
+                                <option value="VERIFIED">VERIFIED</option>
+                                <option value="NOT_CONFIRMED">NOT_CONFIRMED</option>
+                                <option value="ARCHIVED">ARCHIVED</option>
+                            </select>
+                        </div>
+                        <div><label>Verification Note (required for VERIFIED)</label><input id="u-note" placeholder="Verified against official portal..."></div>
+                        <button class="btn btn-primary" type="submit">Update Record</button>
+                    </form>
+                </section>
+            </div>
+
+            <section class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr><th>ID</th><th>Scholarship</th><th>Provider</th><th>App Status</th><th>Deadline</th><th>Verification</th><th>Action</th></tr>
+                    </thead>
+                    <tbody id="admin-tbody"></tbody>
+                </table>
+            </section>
+        </div>
+
+        <details class="dbms-details">
+            <summary>DBMS Concepts Used in Admin Panel</summary>
+            <ul>
+                <li><strong>DML &amp; Transactions:</strong> Parameterized <code>INSERT</code>, <code>UPDATE</code>, and safe archive (<code>UPDATE ... SET status = 'CLOSED'</code>) wrapped in Spring <code>@Transactional</code>.</li>
+                <li><strong>Triggers &amp; Assertions:</strong> Updating verification status fires <code>trg_scholarships_before_update</code>, which enforces <code>SIGNAL SQLSTATE '45000'</code> if an imported row lacks a verification note or has an expired <code>OPEN</code> deadline.</li>
+            </ul>
+            <pre class="dbms-code">UPDATE scholarships
+SET application_status = ?, application_deadline = ?,
+    verification_status = ?, verification_note = ?
+WHERE id = ?;</pre>
+        </details>
+    </main>
+
+    <script src="config.js?v=1"></script>
+    <script src="admin.js?v=1"></script>
+</body>
+</html>

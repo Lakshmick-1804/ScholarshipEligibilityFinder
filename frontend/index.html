@@ -22,9 +22,12 @@
         </p>
 
         <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
             <a href="index.html" class="is-active">Find Scholarships</a>
             <a href="browse.html">Browse</a>
+            <a href="compare.html">Compare</a>
             <a href="analytics.html">Analytics</a>
+            <a href="account.html">My Profile</a>
             <a href="dbms.html">DBMS Concepts</a>
         </nav>
 
@@ -331,6 +334,14 @@
         </div>
 
     </main>
+
+    <details style="max-width:900px;margin:0 auto 1.25rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
+        <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Eligibility Checking</summary>
+        <p style="margin:0.5rem 0;font-size:0.9rem;">
+            <strong>Tables:</strong> <code>scholarships</code>, <code>scholarship_rules</code>, <code>scholarship_levels</code>, <code>scholarship_categories</code>, <code>scholarship_admission_routes</code>, <code>student_searches</code>, <code>eligibility_results</code>.<br>
+            <strong>SQL &amp; Triggers:</strong> Multi-table <code>JOIN</code> + rule evaluation, <code>INSERT INTO student_searches</code> (fires <code>trg_student_searches_before_insert</code>), and <code>INSERT INTO eligibility_results</code> for logged-in students.
+        </p>
+    </details>
 
     <!-- ============================================================
          FOOTER

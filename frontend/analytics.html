@@ -18,9 +18,12 @@
         </p>
 
         <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
             <a href="index.html">Find Scholarships</a>
             <a href="browse.html">Browse</a>
+            <a href="compare.html">Compare</a>
             <a href="analytics.html" class="is-active">Analytics</a>
+            <a href="account.html">My Profile</a>
             <a href="dbms.html">DBMS Concepts</a>
         </nav>
     </header>
@@ -89,6 +92,12 @@
                 <p class="chart-sub">The same provider may run several separate schemes.</p>
                 <div class="bar-chart" id="chart-top-providers"></div>
             </section>
+
+            <section class="chart-card">
+                <h3>Scholarships by category</h3>
+                <p class="chart-sub">Live count from view <code>v_category_scholarship_counts</code>.</p>
+                <div class="bar-chart" id="chart-categories"></div>
+            </section>
         </div>
 
         <section class="chart-card" style="margin-bottom: 1rem;">
@@ -149,10 +158,18 @@
         </section>
 
         <p class="page-note">
-            Source: <code>GET /api/analytics</code>, which runs SQL <code>COUNT</code>,
-            <code>GROUP BY</code>, <code>LEFT JOIN</code> and <code>CASE</code> queries
-            against <code>scholarship_db</code>.
+            Source: <code>GET /api/analytics</code>, which runs SQL <code>COUNT</code>, <code>MIN</code>, <code>MAX</code>, <code>AVG</code>,
+            <code>GROUP BY</code>, <code>HAVING</code>, <code>LEFT JOIN</code> and <code>CASE</code> queries
+            against MySQL.
         </p>
+
+        <details style="margin-top:1rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
+            <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Analytics</summary>
+            <p style="margin:0.5rem 0;font-size:0.9rem;">
+                <strong>Aggregates:</strong> <code>COUNT()</code>, <code>SUM()</code>, <code>MIN()</code>, <code>MAX()</code>, <code>ROUND(AVG(amount_max))</code> (computed only on numeric <code>amount_max IS NOT NULL</code> rows).<br>
+                <strong>Grouping &amp; Views:</strong> <code>GROUP BY</code>, <code>HAVING COUNT(*) &gt;= 1</code>, <code>CASE</code> buckets, and view <code>v_category_scholarship_counts</code>.
+            </p>
+        </details>
 
     </main>
 

@@ -265,6 +265,7 @@ public class AuthService {
         dto.setFullName(user.getFullName());
         dto.setEmail(user.getEmail());
         dto.setProvider(user.getProvider());
+        dto.setRole(user.getRole() == null ? "STUDENT" : user.getRole());
         dto.setHasPassword(user.getPasswordHash() != null && !user.getPasswordHash().isBlank());
         dto.setGoogleLinked(user.getGoogleId() != null && !user.getGoogleId().isBlank());
         return dto;

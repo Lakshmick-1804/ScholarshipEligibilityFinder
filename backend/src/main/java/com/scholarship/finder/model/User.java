@@ -30,6 +30,30 @@ public class User {
     @Column(name = "google_id", length = 100)
     private String googleId;
 
+    @Column(name = "role", nullable = false, length = 20)
+    private String role = "STUDENT";
+
+    @Column(name = "phone", length = 20)
+    private String phone;
+
+    @Column(name = "education_level_id")
+    private Integer educationLevelId;
+
+    @Column(name = "institution_id")
+    private Integer institutionId;
+
+    @Column(name = "course", length = 120)
+    private String course;
+
+    @Column(name = "current_class", length = 60)
+    private String currentClass;
+
+    @Column(name = "category", length = 50)
+    private String category;
+
+    @Column(name = "state_name", length = 80)
+    private String stateName;
+
     @Column(name = "created_at", insertable = false, updatable = false)
     private LocalDateTime createdAt;
 
@@ -85,6 +109,70 @@ public class User {
 
     public void setGoogleId(String googleId) {
         this.googleId = googleId;
+    }
+
+    public String getRole() {
+        return role;
+    }
+
+    public void setRole(String role) {
+        this.role = role;
+    }
+
+    public String getPhone() {
+        return phone;
+    }
+
+    public void setPhone(String phone) {
+        this.phone = phone;
+    }
+
+    public Integer getEducationLevelId() {
+        return educationLevelId;
+    }
+
+    public void setEducationLevelId(Integer educationLevelId) {
+        this.educationLevelId = educationLevelId;
+    }
+
+    public Integer getInstitutionId() {
+        return institutionId;
+    }
+
+    public void setInstitutionId(Integer institutionId) {
+        this.institutionId = institutionId;
+    }
+
+    public String getCourse() {
+        return course;
+    }
+
+    public void setCourse(String course) {
+        this.course = course;
+    }
+
+    public String getCurrentClass() {
+        return currentClass;
+    }
+
+    public void setCurrentClass(String currentClass) {
+        this.currentClass = currentClass;
+    }
+
+    public String getCategory() {
+        return category;
+    }
+
+    public void setCategory(String category) {
+        this.category = category;
+    }
+
+    public String getStateName() {
+        return stateName;
+    }
+
+    public void setStateName(String stateName) {
+        this.stateName = stateName;
     }
 
     public LocalDateTime getCreatedAt() {

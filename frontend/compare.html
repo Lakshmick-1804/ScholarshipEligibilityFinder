@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Compare Scholarships — Scholarship Eligibility Finder</title>
+    <link rel="stylesheet" href="style.css?v=9">
+    <style>
+        .cmp-controls { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: end; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; margin-bottom: 1.25rem; }
+        .cmp-field { flex: 1 1 220px; display: flex; flex-direction: column; gap: 0.35rem; }
+        .cmp-field select { padding: 0.55rem; border: 1px solid var(--border); border-radius: 8px; font-size: 0.92rem; }
+        .cmp-table-wrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
+        .cmp-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+        .cmp-table th, .cmp-table td { border-bottom: 1px solid var(--border); padding: 0.75rem 1rem; text-align: left; vertical-align: top; }
+        .cmp-table th { background: #f8fafc; width: 180px; color: var(--muted); font-weight: 600; }
+        .dbms-details { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
+        .dbms-details summary { cursor: pointer; font-weight: 600; color: var(--brand-dark); }
+        .dbms-code { background: #0f172a; color: #e2e8f0; padding: 0.85rem 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; }
+    </style>
+</head>
+<body>
+    <header class="site-header">
+        <div class="brand">
+            <span class="brand-mark" aria-hidden="true">🎓</span>
+            <h1>Scholarship Eligibility Finder</h1>
+        </div>
+        <p class="tagline">Compare scholarships side-by-side directly from MySQL.</p>
+
+        <nav class="site-nav" aria-label="Main navigation">
+            <a href="dashboard.html">Dashboard</a>
+            <a href="index.html">Find Scholarships</a>
+            <a href="browse.html">Browse</a>
+            <a href="compare.html" class="is-active">Compare</a>
+            <a href="analytics.html">Analytics</a>
+            <a href="account.html">My Profile</a>
+            <a href="dbms.html">DBMS Concepts</a>
+        </nav>
+    </header>
+
+    <main class="page-main">
+        <div class="page-head">
+            <h2 class="page-title">Compare scholarships</h2>
+            <p class="page-subtitle">Pick 2 or 3 scholarships to compare benefits, income limits, deadlines, and required documents side-by-side.</p>
+        </div>
+
+        <div class="cmp-controls">
+            <div class="cmp-field">
+                <label for="cmp-1">Scholarship 1</label>
+                <select id="cmp-1"></select>
+            </div>
+            <div class="cmp-field">
+                <label for="cmp-2">Scholarship 2</label>
+                <select id="cmp-2"></select>
+            </div>
+            <div class="cmp-field">
+                <label for="cmp-3">Scholarship 3 (optional)</label>
+                <select id="cmp-3"></select>
+            </div>
+            <button class="btn btn-primary" id="cmp-btn" type="button">Compare</button>
+        </div>
+
+        <p class="filter-status" id="cmp-status" role="status"></p>
+        <div class="cmp-table-wrap" id="cmp-result"></div>
+
+        <details class="dbms-details">
+            <summary>DBMS Concepts Used in Comparison</summary>
+            <ul>
+                <li><strong>Tables:</strong> <code>scholarships</code>, <code>scholarship_levels</code>, <code>education_levels</code>, <code>scholarship_categories</code>, <code>categories</code>, <code>scholarship_documents</code>, <code>required_documents</code>.</li>
+                <li><strong>SQL Concepts:</strong> Multi-table <code>LEFT JOIN</code>, <code>WHERE s.id IN (:ids)</code>, <code>GROUP BY</code>, and <code>GROUP_CONCAT(DISTINCT ...)</code>.</li>
+            </ul>
+            <pre class="dbms-code">SELECT s.name, s.benefit_text, s.income_limit_text,
+       GROUP_CONCAT(DISTINCT rd.document_name SEPARATOR ', ') AS documents
+FROM scholarships s
+LEFT JOIN scholarship_documents sd ON sd.scholarship_id = s.id
+LEFT JOIN required_documents rd ON rd.id = sd.document_id
+WHERE s.id IN (?, ?)
+GROUP BY s.id;</pre>
+        </details>
+    </main>
+
+    <footer class="site-footer">
+        <p class="privacy">🔒 Comparison data comes live from MySQL.</p>
+    </footer>
+
+    <script src="config.js?v=1"></script>
+    <script src="compare.js?v=1"></script>
+</body>
+</html>

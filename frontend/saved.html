@@ -34,14 +34,6 @@
 
         <p class="filter-status" id="saved-status" role="status">Loading saved scholarships…</p>
         <div class="browse-grid" id="saved-grid"></div>
-
-        <details style="margin-top:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
-            <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Saved Scholarships</summary>
-            <p style="margin:0.5rem 0;font-size:0.9rem;">
-                <strong>Many-to-Many Junction Table:</strong> <code>saved_scholarships (user_id, scholarship_id, saved_at)</code> uses a composite <code>PRIMARY KEY (user_id, scholarship_id)</code> to prevent duplicates and Foreign Keys with <code>ON DELETE CASCADE</code>.<br>
-                <strong>SQL Operations:</strong> <code>INSERT IGNORE</code> on save, <code>JOIN</code> on read, and <code>DELETE</code> inside a transaction on removal.
-            </p>
-        </details>
     </main>
 
     <div class="modal-backdrop" id="detail-modal" hidden>

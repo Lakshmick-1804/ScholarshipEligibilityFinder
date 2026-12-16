@@ -70,14 +70,6 @@
 
         <p class="filter-status" id="dl-status" role="status">Loading your saved deadlines…</p>
         <div id="dl-container"></div>
-
-        <details style="margin-top:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
-            <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Deadline Tracker &amp; Notifications</summary>
-            <p style="margin:0.5rem 0;font-size:0.9rem;">
-                <strong>Date Calculations &amp; Sorting:</strong> Remaining days are computed in <code>Asia/Kolkata</code> timezone and sorted nearest deadlines first.<br>
-                <strong>Duplicate Prevention:</strong> <code>email_reminders</code> enforces <code>UNIQUE (user_id, scholarship_id, deadline_date, reminder_interval)</code> and <code>notifications</code> enforces <code>UNIQUE (user_id, scholarship_id, reminder_interval)</code> so scheduled jobs never send duplicate reminders.
-            </p>
-        </details>
     </main>
 
     <footer class="site-footer">

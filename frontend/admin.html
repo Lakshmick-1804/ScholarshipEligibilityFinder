@@ -15,9 +15,6 @@
         .admin-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
         .admin-table th, .admin-table td { border-bottom: 1px solid var(--border); padding: 0.6rem 0.75rem; text-align: left; }
         .admin-table th { background: #f8fafc; }
-        .dbms-details { margin-top: 1.5rem; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1rem 1.25rem; }
-        .dbms-details summary { cursor: pointer; font-weight: 600; color: var(--brand-dark); }
-        .dbms-code { background: #0f172a; color: #e2e8f0; padding: 0.85rem 1rem; border-radius: 8px; overflow-x: auto; font-size: 0.82rem; }
     </style>
 </head>
 <body>
@@ -109,18 +106,6 @@
                 </table>
             </section>
         </div>
-
-        <details class="dbms-details">
-            <summary>DBMS Concepts Used in Admin Panel</summary>
-            <ul>
-                <li><strong>DML &amp; Transactions:</strong> Parameterized <code>INSERT</code>, <code>UPDATE</code>, and safe archive (<code>UPDATE ... SET status = 'CLOSED'</code>) wrapped in Spring <code>@Transactional</code>.</li>
-                <li><strong>Triggers &amp; Assertions:</strong> Updating verification status fires <code>trg_scholarships_before_update</code>, which enforces <code>SIGNAL SQLSTATE '45000'</code> if an imported row lacks a verification note or has an expired <code>OPEN</code> deadline.</li>
-            </ul>
-            <pre class="dbms-code">UPDATE scholarships
-SET application_status = ?, application_deadline = ?,
-    verification_status = ?, verification_note = ?
-WHERE id = ?;</pre>
-        </details>
     </main>
 
     <script src="config.js?v=2"></script>

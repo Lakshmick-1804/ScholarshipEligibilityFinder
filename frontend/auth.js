@@ -17,6 +17,8 @@ const API_BASE = window.SCHOLARSHIP_API_BASE
 
 const USER_KEY = 'scholarship_user';
 const TOKEN_KEY = 'scholarship_token';
+const AUTH_CONFIG_KEY = 'scholarship_auth_config';
+const AUTH_CONFIG_TTL_MS = 5 * 60 * 1000;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const loginForm = document.getElementById('login-form-element');
@@ -79,6 +81,36 @@ async function api(path, options = {}) {
             || `The sign-in server returned an error (${response.status}).`);
     }
     return data;
+}
+
+/* Cache successful /auth/config responses briefly so repeated auth-page loads
+   do not each pay the Render cold-start and CORS preflight cost. Errors are
+   never cached, and storage failures simply fall back to a fresh request. */
+async function loadAuthConfig() {
+    try {
+        const raw = sessionStorage.getItem(AUTH_CONFIG_KEY);
+        if (raw) {
+            const cached = JSON.parse(raw);
+            const fresh = cached
+                && cached.value
+                && cached.fetchedAt
+                && (Date.now() - cached.fetchedAt) < AUTH_CONFIG_TTL_MS;
+            if (fresh) return cached.value;
+        }
+    } catch {
+        // sessionStorage may be unavailable; continue with a network fetch.
+    }
+
+    const value = await api('/auth/config', { method: 'GET' });
+    try {
+        sessionStorage.setItem(AUTH_CONFIG_KEY, JSON.stringify({
+            fetchedAt: Date.now(),
+            value
+        }));
+    } catch {
+        // Caching is best-effort only.
+    }
+    return value;
 }
 
 function saveSession(data) {
@@ -220,7 +252,7 @@ function showGoogleNote(message, isError = false) {
 
 async function loadGoogleSignIn() {
     try {
-        googleConfig = await api('/auth/config', { method: 'GET' });
+        googleConfig = await loadAuthConfig();
     } catch (error) {
         showGoogleNote('Google Sign-In is unavailable right now. Email and password sign-in still works.', true);
         return;

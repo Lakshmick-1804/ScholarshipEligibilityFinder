@@ -73,7 +73,12 @@ public class NotificationService {
 
     @Scheduled(cron = "0 0 */6 * * *")
     public void scheduledCheck() {
-        processDeadlineReminders(LocalDate.now(), null);
+        com.scholarship.finder.config.SqlCaptureContext.set("scheduled", "Scheduled deadline notifications", "/internal/scheduler/notifications", "SCHEDULED");
+        try {
+            processDeadlineReminders(LocalDate.now(), null);
+        } finally {
+            com.scholarship.finder.config.SqlCaptureContext.clear();
+        }
     }
 
     /**

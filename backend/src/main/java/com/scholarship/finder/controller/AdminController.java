@@ -2,7 +2,9 @@ package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.dao.DataAccessException;
 import org.springframework.http.HttpStatus;
@@ -38,18 +40,34 @@ public class AdminController {
     private final SessionService sessionService;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public AdminController(SessionService sessionService,
                            JdbcTemplate jdbc,
                            NamedParameterJdbcTemplate namedJdbc) {
+        this(sessionService, jdbc, namedJdbc, null);
+    }
+
+    @Autowired
+    public AdminController(SessionService sessionService,
+                           JdbcTemplate jdbc,
+                           NamedParameterJdbcTemplate namedJdbc,
+                           SqlActivityLogger sqlActivityLogger) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.sqlActivityLogger = sqlActivityLogger;
+    }
+
+    private void logSql(String op, String table, Integer userId, String endpoint, String sql, int rows) {
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log(op, table, userId, endpoint, sql, rows);
+        }
     }
 
     @GetMapping("/overview")
     public Map<String, Object> overview(HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         Map<String, Object> data = new LinkedHashMap<>();
         List<Map<String, Object>> scholarships = jdbc.queryForList("""
                 SELECT id, name, provider_name AS providerName,
@@ -86,7 +104,7 @@ public class AdminController {
     @CacheEvict(value = {"meta", "analytics", "scholarshipOptions"}, allEntries = true)
     public ResponseEntity<Map<String, Object>> createScholarship(@RequestBody Map<String, Object> body,
                                                                  HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         String name = reqText(body.get("name"), "Scholarship name is required.");
         String providerName = reqText(body.get("providerName"), "Provider name is required.");
         String description = reqText(body.get("description"), "Description is required.");
@@ -108,7 +126,7 @@ public class AdminController {
                 .addValue("infoUrl", trimOrNull(body.get("infoUrl")));
 
         try {
-            namedJdbc.update("""
+            int createdRows = namedJdbc.update("""
                     INSERT INTO scholarships (
                         name, provider_name, provider_type, government_category,
                         description, benefit_text, amount_max, income_limit_value,
@@ -121,6 +139,9 @@ public class AdminController {
                         :verificationNote, :applicationUrl, :infoUrl, 'ACTIVE', 'CURATED'
                     )
                     """, params);
+            logSql("INSERT", "scholarships", admin.getId(), "POST /api/admin/scholarships",
+                    "INSERT INTO scholarships (name, provider_name, provider_type, government_category, description, ...) VALUES (?, ?, ?, ?, ?, ...)",
+                    createdRows);
         } catch (DataAccessException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, dbErrorMessage(ex));
         }
@@ -135,7 +156,7 @@ public class AdminController {
     public ResponseEntity<Map<String, Object>> updateScholarship(@PathVariable int id,
                                                                  @RequestBody Map<String, Object> body,
                                                                  HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         MapSqlParameterSource params = new MapSqlParameterSource()
                 .addValue("id", id)
                 .addValue("applicationStatus", optEnum(body.get("applicationStatus"), "UNKNOWN"))
@@ -175,6 +196,9 @@ public class AdminController {
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Scholarship not found.");
         }
+        logSql("UPDATE", "scholarships", admin.getId(), "PUT /api/admin/scholarships/" + id,
+                "UPDATE scholarships SET application_status = ?, application_deadline = ?, verification_status = ?, verification_note = ? WHERE id = ?",
+                updated);
         return ResponseEntity.ok(Map.of("success", true, "message", "Scholarship updated."));
     }
 
@@ -183,27 +207,32 @@ public class AdminController {
     @CacheEvict(value = {"meta", "analytics", "scholarshipOptions"}, allEntries = true)
     public ResponseEntity<Map<String, Object>> archiveScholarship(@PathVariable int id,
                                                                   HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         int updated = jdbc.update(
                 "UPDATE scholarships SET status = 'CLOSED', application_status = 'CLOSED' WHERE id = ?", id);
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Scholarship not found.");
         }
+        logSql("UPDATE", "scholarships", admin.getId(), "DELETE /api/admin/scholarships/" + id,
+                "UPDATE scholarships SET status = 'CLOSED', application_status = 'CLOSED' WHERE id = ?",
+                updated);
         return ResponseEntity.ok(Map.of("success", true, "message", "Scholarship archived safely (status = CLOSED)."));
     }
 
     @PostMapping("/providers")
     public ResponseEntity<Map<String, Object>> addProvider(@RequestBody Map<String, Object> body,
                                                            HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         String name = reqText(body.get("name"), "Provider name is required.");
-        namedJdbc.update("""
+        int provRows = namedJdbc.update("""
                 INSERT IGNORE INTO providers (name, provider_type, website)
                 VALUES (:name, :providerType, :website)
                 """, new MapSqlParameterSource()
                 .addValue("name", name)
                 .addValue("providerType", optEnum(body.get("providerType"), "PRIVATE"))
                 .addValue("website", trimOrNull(body.get("website"))));
+        logSql("INSERT", "providers", admin.getId(), "POST /api/admin/providers",
+                "INSERT IGNORE INTO providers (name, provider_type, website) VALUES (?, ?, ?)", provRows);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(Map.of("success", true, "message", "Provider saved."));
     }
@@ -211,14 +240,14 @@ public class AdminController {
     @PostMapping("/rules")
     public ResponseEntity<Map<String, Object>> addRule(@RequestBody Map<String, Object> body,
                                                        HttpServletRequest request) {
-        requireAdmin(request);
+        User admin = requireAdmin(request);
         int scholarshipId = toIntOrReq(body.get("scholarshipId"), "Valid scholarshipId is required.");
         String ruleType = optEnum(body.get("ruleType"), "OTHER");
         String operator = optEnum(body.get("operator"), "CUSTOM");
         String helpText = reqText(body.get("helpText"), "Rule description is required.");
 
         try {
-            namedJdbc.update("""
+            int ruleRows = namedJdbc.update("""
                     INSERT INTO scholarship_rules (scholarship_id, rule_type, operator, value_text, value_num, mandatory, help_text)
                     VALUES (:scholarshipId, :ruleType, :operator, :valueText, :valueNum, :mandatory, :helpText)
                     """, new MapSqlParameterSource()
@@ -229,6 +258,9 @@ public class AdminController {
                     .addValue("valueNum", toIntOrNull(body.get("valueNum")))
                     .addValue("mandatory", 1)
                     .addValue("helpText", helpText));
+            logSql("INSERT", "scholarship_rules", admin.getId(), "POST /api/admin/rules",
+                    "INSERT INTO scholarship_rules (scholarship_id, rule_type, operator, value_text, value_num, mandatory, help_text) VALUES (?, ?, ?, ?, ?, 1, ?)",
+                    ruleRows);
         } catch (DataAccessException ex) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, dbErrorMessage(ex));
         }

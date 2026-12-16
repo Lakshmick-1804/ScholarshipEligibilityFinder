@@ -6,6 +6,7 @@ import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.MatchingService;
 import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -36,15 +37,18 @@ public class DashboardController {
     private final NamedParameterJdbcTemplate namedJdbc;
     private final MatchingService matchingService;
     private final NotificationService notificationService;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public DashboardController(SessionService sessionService,
                                NamedParameterJdbcTemplate namedJdbc,
                                MatchingService matchingService,
-                               NotificationService notificationService) {
+                               NotificationService notificationService,
+                               SqlActivityLogger sqlActivityLogger) {
         this.sessionService = sessionService;
         this.namedJdbc = namedJdbc;
         this.matchingService = matchingService;
         this.notificationService = notificationService;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     @GetMapping
@@ -174,6 +178,9 @@ public class DashboardController {
         summary.put("savedUpcomingDeadlines", savedDeadlines.size());
         summary.put("unreadNotifications", dbCounts.get("unreadNotifications"));
         response.put("summary", summary);
+        sqlActivityLogger.log("SELECT", "users,saved_scholarships,scholarships", user.getId(), "GET /api/dashboard",
+                "SELECT u.*, el.display_name, i.name FROM users u ...; SELECT s.* FROM saved_scholarships ss JOIN scholarships s ... WHERE ss.user_id = ?",
+                1 + saved.size());
 
         return response;
     }

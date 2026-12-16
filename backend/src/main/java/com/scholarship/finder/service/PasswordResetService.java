@@ -46,6 +46,7 @@ public class PasswordResetService {
     private final PasswordService passwordService;
     private final SessionService sessionService;
     private final EmailService emailService;
+    private final SqlActivityLogger sqlActivityLogger;
     private final SecureRandom secureRandom = new SecureRandom();
     private final String frontendBaseUrl;
     private final int expiresMinutes;
@@ -56,6 +57,7 @@ public class PasswordResetService {
                                 PasswordService passwordService,
                                 SessionService sessionService,
                                 EmailService emailService,
+                                SqlActivityLogger sqlActivityLogger,
                                 @Value("${app.password-reset.frontend-url:http://localhost:5500}")
                                 String frontendBaseUrl,
                                 @Value("${app.password-reset.minutes:30}") int expiresMinutes,
@@ -65,6 +67,7 @@ public class PasswordResetService {
         this.passwordService = passwordService;
         this.sessionService = sessionService;
         this.emailService = emailService;
+        this.sqlActivityLogger = sqlActivityLogger;
         this.frontendBaseUrl = trimTrailingSlash(frontendBaseUrl);
         this.expiresMinutes = Math.max(5, expiresMinutes);
         this.devLinkEnabled = devLinkEnabled;
@@ -104,6 +107,10 @@ public class PasswordResetService {
         resetToken.setExpiresAt(now.plusMinutes(expiresMinutes));
         resetToken.setRequestIp(truncate(httpRequest == null ? null : httpRequest.getRemoteAddr(), 45));
         resetTokenRepository.save(resetToken);
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log("INSERT", "password_reset_tokens", user.getId(), "POST /api/auth/password-reset/request",
+                    "INSERT INTO password_reset_tokens (user_id, token_hash, expires_at) VALUES (?, '[REDACTED]', ?)", 1);
+        }
 
         String resetUrl = frontendBaseUrl + "/reset-password.html?token="
                 + URLEncoder.encode(rawToken, StandardCharsets.UTF_8);
@@ -155,6 +162,10 @@ public class PasswordResetService {
 
         resetTokenRepository.markAllUsedForUser(user.getId(), LocalDateTime.now());
         sessionService.revokeAllSessions(user.getId());
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log("UPDATE", "users", user.getId(), "POST /api/auth/password-reset/confirm",
+                    "UPDATE users SET password_hash = '[REDACTED]', provider = ? WHERE id = ?", 1);
+        }
 
         return new PasswordResetResponse(true,
                 "Password reset successfully. Sign in with your new password.");

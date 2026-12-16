@@ -3,6 +3,7 @@ package com.scholarship.finder.controller;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -35,13 +36,16 @@ public class SavedScholarshipController {
     private final SessionService sessionService;
     private final NamedParameterJdbcTemplate jdbc;
     private final NotificationService notificationService;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public SavedScholarshipController(SessionService sessionService,
                                       NamedParameterJdbcTemplate jdbc,
-                                      NotificationService notificationService) {
+                                      NotificationService notificationService,
+                                      SqlActivityLogger sqlActivityLogger) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
         this.notificationService = notificationService;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     @GetMapping("/saved-scholarships")
@@ -67,6 +71,9 @@ public class SavedScholarshipController {
                 """, new MapSqlParameterSource("userId", user.getId()));
         LocalDate today = notificationService.todayInAppZone();
         rows.forEach(row -> normalizeDeadline(row, today));
+        sqlActivityLogger.log("SELECT", "saved_scholarships", user.getId(), "GET /api/saved-scholarships",
+                "SELECT s.*, ss.saved_at FROM saved_scholarships ss JOIN scholarships s ON s.id = ss.scholarship_id WHERE ss.user_id = ? ORDER BY ss.saved_at DESC",
+                rows.size());
         return rows;
     }
 
@@ -84,12 +91,15 @@ public class SavedScholarshipController {
     public ResponseEntity<Map<String, Object>> save(@PathVariable int scholarshipId,
                                                     HttpServletRequest request) {
         User user = requireUser(request);
-        jdbc.update("""
+        int inserted = jdbc.update("""
                 INSERT IGNORE INTO saved_scholarships (user_id, scholarship_id)
                 VALUES (:userId, :scholarshipId)
                 """, new MapSqlParameterSource()
                 .addValue("userId", user.getId())
                 .addValue("scholarshipId", scholarshipId));
+        sqlActivityLogger.log("INSERT", "saved_scholarships", user.getId(), "POST /api/saved-scholarships/" + scholarshipId,
+                "INSERT IGNORE INTO saved_scholarships (user_id, scholarship_id) VALUES (?, ?)",
+                inserted);
         return ResponseEntity.ok(Map.of(
                 "success", true,
                 "saved", true,
@@ -105,9 +115,17 @@ public class SavedScholarshipController {
                 .addValue("userId", user.getId())
                 .addValue("scholarshipId", scholarshipId);
 
-        jdbc.update("DELETE FROM saved_scholarships WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
-        jdbc.update("DELETE FROM scholarship_reminders WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
+        int delSaved = jdbc.update("DELETE FROM saved_scholarships WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
+        int delRem = jdbc.update("DELETE FROM scholarship_reminders WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
         jdbc.update("DELETE FROM notifications WHERE user_id = :userId AND scholarship_id = :scholarshipId AND is_read = 0", params);
+        sqlActivityLogger.log("DELETE", "saved_scholarships", user.getId(), "DELETE /api/saved-scholarships/" + scholarshipId,
+                "DELETE FROM saved_scholarships WHERE user_id = ? AND scholarship_id = ?",
+                delSaved);
+        if (delRem > 0) {
+            sqlActivityLogger.log("DELETE", "scholarship_reminders", user.getId(), "DELETE /api/saved-scholarships/" + scholarshipId,
+                    "DELETE FROM scholarship_reminders WHERE user_id = ? AND scholarship_id = ?",
+                    delRem);
+        }
         try {
             jdbc.update("""
                     DELETE FROM email_reminders
@@ -160,6 +178,9 @@ public class SavedScholarshipController {
                     return d instanceof Number n ? n.longValue() : Long.MAX_VALUE;
                 })
                 .thenComparing(r -> ((Number) r.get("id")).intValue()));
+        sqlActivityLogger.log("SELECT", "saved_scholarships", user.getId(), "GET /api/deadlines",
+                "SELECT s.*, ss.saved_at FROM saved_scholarships ss JOIN scholarships s ON s.id = ss.scholarship_id WHERE ss.user_id = ? AND s.status = 'ACTIVE'",
+                rows.size());
         return rows;
     }
 
@@ -203,7 +224,7 @@ public class SavedScholarshipController {
         int scholarshipId = Integer.parseInt(sidObj.toString());
         LocalDate reminderDate = LocalDate.parse(dateObj.toString().trim());
 
-        jdbc.update("""
+        int affected = jdbc.update("""
                 INSERT INTO scholarship_reminders (user_id, scholarship_id, reminder_date, reminder_status)
                 VALUES (:userId, :scholarshipId, :reminderDate, 'PENDING')
                 ON DUPLICATE KEY UPDATE reminder_date = :reminderDate, reminder_status = 'PENDING'
@@ -211,6 +232,9 @@ public class SavedScholarshipController {
                 .addValue("userId", user.getId())
                 .addValue("scholarshipId", scholarshipId)
                 .addValue("reminderDate", reminderDate));
+        sqlActivityLogger.log("INSERT", "scholarship_reminders", user.getId(), "POST /api/reminders",
+                "INSERT INTO scholarship_reminders (user_id, scholarship_id, reminder_date, reminder_status) VALUES (?, ?, ?, 'PENDING') ON DUPLICATE KEY UPDATE ...",
+                affected);
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -221,12 +245,15 @@ public class SavedScholarshipController {
     public ResponseEntity<Map<String, Object>> deleteReminder(@PathVariable int scholarshipId,
                                                               HttpServletRequest request) {
         User user = requireUser(request);
-        jdbc.update("""
+        int deleted = jdbc.update("""
                 DELETE FROM scholarship_reminders
                 WHERE user_id = :userId AND scholarship_id = :scholarshipId
                 """, new MapSqlParameterSource()
                 .addValue("userId", user.getId())
                 .addValue("scholarshipId", scholarshipId));
+        sqlActivityLogger.log("DELETE", "scholarship_reminders", user.getId(), "DELETE /api/reminders/" + scholarshipId,
+                "DELETE FROM scholarship_reminders WHERE user_id = ? AND scholarship_id = ?",
+                deleted);
         return ResponseEntity.ok(Map.of("success", true, "message", "Reminder removed."));
     }
 

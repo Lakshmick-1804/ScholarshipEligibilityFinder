@@ -4,6 +4,7 @@ import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.EmailService;
 import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,17 +38,20 @@ public class NotificationController {
     private final NamedParameterJdbcTemplate namedJdbc;
     private final NotificationService notificationService;
     private final EmailService emailService;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public NotificationController(SessionService sessionService,
                                   JdbcTemplate jdbc,
                                   NamedParameterJdbcTemplate namedJdbc,
                                   NotificationService notificationService,
-                                  EmailService emailService) {
+                                  EmailService emailService,
+                                  SqlActivityLogger sqlActivityLogger) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.notificationService = notificationService;
         this.emailService = emailService;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     @GetMapping
@@ -137,7 +141,7 @@ public class NotificationController {
         int r3 = toBit(body.get("remind3Days"), 1);
         int r1 = toBit(body.get("remind1Day"), 1);
 
-        jdbc.update("""
+        int updated = jdbc.update("""
                 UPDATE users
                 SET notifications_enabled = ?,
                     remind_7_days = ?,
@@ -145,6 +149,9 @@ public class NotificationController {
                     remind_1_day = ?
                 WHERE id = ?
                 """, enabled, r7, r3, r1, user.getId());
+        sqlActivityLogger.log("UPDATE", "users", user.getId(), "PUT /api/notifications/preferences",
+                "UPDATE users SET notifications_enabled = ?, remind_7_days = ?, remind_3_days = ?, remind_1_day = ? WHERE id = ?",
+                updated);
 
         return ResponseEntity.ok(Map.of("success", true, "message", "Notification preferences updated."));
     }
@@ -163,7 +170,7 @@ public class NotificationController {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Invalid push subscription."));
         }
 
-        jdbc.update("""
+        int subRows = jdbc.update("""
                 INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth_key, user_agent)
                 VALUES (?, ?, ?, ?, ?)
                 ON DUPLICATE KEY UPDATE user_id = VALUES(user_id),
@@ -171,6 +178,9 @@ public class NotificationController {
                                         auth_key = VALUES(auth_key)
                 """, user.getId(), endpoint, p256dh, auth,
                 truncate(request.getHeader("User-Agent"), 255));
+        sqlActivityLogger.log("INSERT", "push_subscriptions", user.getId(), "POST /api/notifications/subscribe",
+                "INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth_key) VALUES (?, ?, '[REDACTED]', '[REDACTED]') ON DUPLICATE KEY UPDATE ...",
+                subRows);
 
         return ResponseEntity.ok(Map.of("success", true, "message", "Push notifications enabled for this device."));
     }
@@ -178,14 +188,18 @@ public class NotificationController {
     @DeleteMapping("/unsubscribe")
     public ResponseEntity<Map<String, Object>> unsubscribe(HttpServletRequest request) {
         User user = requireUser(request);
-        jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", user.getId());
+        int del = jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", user.getId());
+        sqlActivityLogger.log("DELETE", "push_subscriptions", user.getId(), "DELETE /api/notifications/unsubscribe",
+                "DELETE FROM push_subscriptions WHERE user_id = ?", del);
         return ResponseEntity.ok(Map.of("success", true, "message", "Browser push notifications disabled."));
     }
 
     @PostMapping("/{id}/read")
     public ResponseEntity<Map<String, Object>> markRead(@PathVariable long id, HttpServletRequest request) {
         User user = requireUser(request);
-        jdbc.update("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?", id, user.getId());
+        int readRows = jdbc.update("UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?", id, user.getId());
+        sqlActivityLogger.log("UPDATE", "notifications", user.getId(), "POST /api/notifications/" + id + "/read",
+                "UPDATE notifications SET is_read = 1 WHERE id = ? AND user_id = ?", readRows);
         return ResponseEntity.ok(Map.of("success", true));
     }
 

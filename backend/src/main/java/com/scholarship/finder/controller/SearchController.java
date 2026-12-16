@@ -5,8 +5,10 @@ import com.scholarship.finder.dto.StudentProfile;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.MatchingService;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
@@ -41,15 +43,26 @@ public class SearchController {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final SessionService sessionService;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public SearchController(MatchingService matchingService,
                             JdbcTemplate jdbc,
                             NamedParameterJdbcTemplate namedJdbc,
                             SessionService sessionService) {
+        this(matchingService, jdbc, namedJdbc, sessionService, null);
+    }
+
+    @Autowired
+    public SearchController(MatchingService matchingService,
+                            JdbcTemplate jdbc,
+                            NamedParameterJdbcTemplate namedJdbc,
+                            SessionService sessionService,
+                            SqlActivityLogger sqlActivityLogger) {
         this.matchingService = matchingService;
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.sessionService = sessionService;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     @PostMapping("/search")
@@ -63,8 +76,22 @@ public class SearchController {
 
         List<ScholarshipResult> results = matchingService.search(profile);
         logSearch(profile, results.size());
+        if (sqlActivityLogger != null) {
+            Integer uid = loggedInUser != null ? loggedInUser.getId() : profile.getUserId();
+            sqlActivityLogger.log("SELECT", "scholarships", uid, "POST /api/scholarships/search",
+                    "SELECT s.*, r.* FROM scholarships s JOIN scholarship_levels sl ON sl.scholarship_id = s.id LEFT JOIN scholarship_rules r ON r.scholarship_id = s.id WHERE sl.education_level_id = ? AND s.status = 'ACTIVE'",
+                    results.size());
+            sqlActivityLogger.log("INSERT", "student_searches", uid, "POST /api/scholarships/search",
+                    "INSERT INTO student_searches (user_id, education_level_id, state_name, category, result_count) VALUES (?, ?, ?, ?, ?)",
+                    1);
+        }
         if (loggedInUser != null) {
             saveEligibilityResults(loggedInUser.getId(), results);
+            if (sqlActivityLogger != null && !results.isEmpty()) {
+                sqlActivityLogger.log("INSERT", "eligibility_results", loggedInUser.getId(), "POST /api/scholarships/search",
+                        "INSERT INTO eligibility_results (user_id, scholarship_id, eligibility_status, reason) VALUES (?, ?, ?, ?)",
+                        Math.min(15, results.size()));
+            }
         }
         return results;
     }
@@ -92,6 +119,11 @@ public class SearchController {
                 LIMIT 30
                 """, new MapSqlParameterSource("userId", user.getId()));
         rows.forEach(row -> row.put("applicationDeadline", isoDate(row.get("applicationDeadline"))));
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log("SELECT", "scholarships", null, "GET /api/scholarships/compare",
+                    "SELECT s.*, (SELECT GROUP_CONCAT(...) FROM education_levels ...), (SELECT GROUP_CONCAT(...) FROM required_documents ...) FROM scholarships s WHERE s.id IN (?)",
+                    rows.size());
+        }
         return rows;
     }
 
@@ -149,6 +181,11 @@ public class SearchController {
                 """, new MapSqlParameterSource("ids", idList));
 
         rows.forEach(row -> row.put("applicationDeadline", isoDate(row.get("applicationDeadline"))));
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log("SELECT", "scholarships", null, "GET /api/scholarships/compare",
+                    "SELECT s.*, (SELECT GROUP_CONCAT(...) FROM education_levels ...), (SELECT GROUP_CONCAT(...) FROM required_documents ...) FROM scholarships s WHERE s.id IN (?)",
+                    rows.size());
+        }
         return rows;
     }
 

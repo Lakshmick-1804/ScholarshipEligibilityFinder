@@ -5,6 +5,7 @@ import com.scholarship.finder.dto.AuthResponse;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.repository.UserRepository;
 import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -25,15 +26,32 @@ public class AuthService {
     private final PasswordService passwordService;
     private final SessionService sessionService;
     private final GoogleTokenVerifier googleTokenVerifier;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public AuthService(UserRepository userRepository,
                        PasswordService passwordService,
                        SessionService sessionService,
                        GoogleTokenVerifier googleTokenVerifier) {
+        this(userRepository, passwordService, sessionService, googleTokenVerifier, null);
+    }
+
+    @Autowired
+    public AuthService(UserRepository userRepository,
+                       PasswordService passwordService,
+                       SessionService sessionService,
+                       GoogleTokenVerifier googleTokenVerifier,
+                       SqlActivityLogger sqlActivityLogger) {
         this.userRepository = userRepository;
         this.passwordService = passwordService;
         this.sessionService = sessionService;
         this.googleTokenVerifier = googleTokenVerifier;
+        this.sqlActivityLogger = sqlActivityLogger;
+    }
+
+    private void logSql(String op, String table, Integer userId, String endpoint, String sql, int rows) {
+        if (sqlActivityLogger != null) {
+            sqlActivityLogger.log(op, table, userId, endpoint, sql, rows);
+        }
     }
 
     @Transactional
@@ -61,6 +79,10 @@ public class AuthService {
         }
 
         String token = sessionService.createSession(user, httpRequest);
+        logSql("INSERT", "users", user.getId(), "POST /api/auth/register",
+                "INSERT INTO users (full_name, email, password_hash, provider) VALUES (?, ?, '[REDACTED]', 'LOCAL')", 1);
+        logSql("INSERT", "user_sessions", user.getId(), "POST /api/auth/register",
+                "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (?, '[REDACTED]', ?)", 1);
         return new AuthResponse(true, "Registration successful", token, toUserDto(user));
     }
 
@@ -94,6 +116,10 @@ public class AuthService {
         }
 
         String token = sessionService.createSession(user, httpRequest);
+        logSql("SELECT", "users", user.getId(), "POST /api/auth/login",
+                "SELECT id, full_name, email, provider, role FROM users WHERE email = ?", 1);
+        logSql("INSERT", "user_sessions", user.getId(), "POST /api/auth/login",
+                "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (?, '[REDACTED]', ?)", 1);
         return new AuthResponse(true, "Login successful", token, toUserDto(user));
     }
 
@@ -159,6 +185,10 @@ public class AuthService {
         }
 
         String token = sessionService.createSession(user, httpRequest);
+        logSql("SELECT", "users", user.getId(), "POST /api/auth/google",
+                "SELECT id, full_name, email, provider, google_id FROM users WHERE google_id = ? OR email = ?", 1);
+        logSql("INSERT", "user_sessions", user.getId(), "POST /api/auth/google",
+                "INSERT INTO user_sessions (user_id, token_hash, expires_at) VALUES (?, '[REDACTED]', ?)", 1);
         return new AuthResponse(true, "Google sign-in successful", token, toUserDto(user));
     }
 
@@ -182,6 +212,10 @@ public class AuthService {
 
         // A password change signs out every other device, but keeps this one.
         sessionService.revokeOtherSessions(user.getId(), currentToken);
+        logSql("UPDATE", "users", user.getId(), "POST /api/auth/password",
+                "UPDATE users SET password_hash = '[REDACTED]', provider = ? WHERE id = ?", 1);
+        logSql("UPDATE", "user_sessions", user.getId(), "POST /api/auth/password",
+                "UPDATE user_sessions SET revoked_at = NOW() WHERE user_id = ? AND token_hash <> '[REDACTED]'", 1);
 
         return new AuthResponse(true,
                 user.getGoogleId() == null
@@ -192,11 +226,15 @@ public class AuthService {
     }
 
     public AuthResponse currentUser(User user) {
+        logSql("SELECT", "users", user.getId(), "GET /api/auth/me",
+                "SELECT id, full_name, email, provider, role FROM users WHERE id = ?", 1);
         return new AuthResponse(true, "Session valid", null, toUserDto(user));
     }
 
     public void logout(String token) {
         sessionService.revoke(token);
+        logSql("UPDATE", "user_sessions", null, "POST /api/auth/logout",
+                "UPDATE user_sessions SET revoked_at = NOW() WHERE token_hash = '[REDACTED]'", 1);
     }
 
     private String requireEmail(String rawEmail) {

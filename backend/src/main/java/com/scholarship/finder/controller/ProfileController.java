@@ -2,6 +2,7 @@ package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.SessionService;
+import com.scholarship.finder.service.SqlActivityLogger;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.http.HttpStatus;
@@ -30,13 +31,16 @@ public class ProfileController {
     private final SessionService sessionService;
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public ProfileController(SessionService sessionService,
                              JdbcTemplate jdbc,
-                             NamedParameterJdbcTemplate namedJdbc) {
+                             NamedParameterJdbcTemplate namedJdbc,
+                             SqlActivityLogger sqlActivityLogger) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     @Cacheable("institutions")
@@ -79,6 +83,9 @@ public class ProfileController {
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Student profile not found.");
         }
+        sqlActivityLogger.log("SELECT", "users", user.getId(), "GET /api/profile",
+                "SELECT u.*, el.display_name, i.name FROM users u LEFT JOIN education_levels el ON el.id = u.education_level_id LEFT JOIN institutions i ON i.id = u.institution_id WHERE u.id = ?",
+                rows.size());
         return ResponseEntity.ok(rows.get(0));
     }
 
@@ -107,7 +114,7 @@ public class ProfileController {
                 .addValue("category", trimMax(body.get("category"), 50))
                 .addValue("stateName", trimMax(body.get("stateName"), 80));
 
-        namedJdbc.update("""
+        int updated = namedJdbc.update("""
                 UPDATE users
                 SET full_name = :fullName,
                     phone = :phone,
@@ -119,6 +126,10 @@ public class ProfileController {
                     state_name = :stateName
                 WHERE id = :id
                 """, params);
+
+        sqlActivityLogger.log("UPDATE", "users", user.getId(), "PUT /api/profile",
+                "UPDATE users SET full_name = ?, phone = ?, education_level_id = ?, institution_id = ?, course = ?, current_class = ?, category = ?, state_name = ? WHERE id = ?",
+                updated);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("success", true);

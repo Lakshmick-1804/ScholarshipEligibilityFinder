@@ -2,6 +2,7 @@ package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.Scholarship;
 import com.scholarship.finder.repository.ScholarshipRepository;
+import com.scholarship.finder.service.SqlActivityLogger;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -32,11 +33,14 @@ public class BrowseController {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ScholarshipRepository scholarshipRepository;
+    private final SqlActivityLogger sqlActivityLogger;
 
     public BrowseController(NamedParameterJdbcTemplate jdbc,
-                            ScholarshipRepository scholarshipRepository) {
+                            ScholarshipRepository scholarshipRepository,
+                            SqlActivityLogger sqlActivityLogger) {
         this.jdbc = jdbc;
         this.scholarshipRepository = scholarshipRepository;
+        this.sqlActivityLogger = sqlActivityLogger;
     }
 
     /**
@@ -167,6 +171,9 @@ public class BrowseController {
         response.put("page", safePage);
         response.put("size", safeSize);
         response.put("totalPages", total == null ? 0 : (int) Math.ceil((double) total / safeSize));
+        sqlActivityLogger.log("SELECT", "scholarships", null, "GET /api/scholarships",
+                "SELECT s.*, GROUP_CONCAT(DISTINCT el.display_name), GROUP_CONCAT(DISTINCT c.name) FROM scholarships s LEFT JOIN ... WHERE s.status = 'ACTIVE' GROUP BY s.id LIMIT ? OFFSET ?",
+                items.size());
         return response;
     }
 
@@ -179,6 +186,9 @@ public class BrowseController {
     public Map<String, Object> details(@PathVariable Integer id) {
         Scholarship s = scholarshipRepository.findById(id)
                 .orElseThrow(() -> new IllegalArgumentException("Scholarship not found: " + id));
+        sqlActivityLogger.log("SELECT", "scholarships", null, "GET /api/scholarships/" + id,
+                "SELECT s.*, el.*, c.*, ar.*, r.* FROM scholarships s WHERE s.id = ?",
+                1);
 
         Map<String, Object> response = new LinkedHashMap<>();
         response.put("id", s.getId());

@@ -364,8 +364,8 @@
         </p>
     </noscript>
 
-<script src="config.js?v=1"></script>
-<script src="script.js?v=8"></script>
+<script src="config.js?v=2"></script>
+<script src="script.js?v=10"></script>
 <script>
     (function () {
         const token = localStorage.getItem('scholarship_token');
@@ -379,25 +379,38 @@
 
         async function verifySession() {
             try {
-                const response = await fetch(`${API_BASE}/auth/me`, {
+                const response = await window.SEF.fetchWithTimeout(`${API_BASE}/auth/me`, {
                     headers: { Authorization: `Bearer ${token}` }
-                });
+                }, 25000);
 
+                if (response.status === 401 || response.status === 403) {
+                    localStorage.removeItem('scholarship_user');
+                    localStorage.removeItem('scholarship_token');
+                    window.location.replace('auth.html');
+                    return;
+                }
                 if (!response.ok) {
-                    throw new Error('Session expired');
+                    return;
                 }
 
                 const data = await response.json();
                 if (!data.success || !data.user) {
-                    throw new Error('Session expired');
+                    localStorage.removeItem('scholarship_user');
+                    localStorage.removeItem('scholarship_token');
+                    window.location.replace('auth.html');
+                    return;
                 }
 
                 localStorage.setItem('scholarship_user', JSON.stringify(data.user));
                 userInfo.textContent = '👤 ' + data.user.fullName;
             } catch {
-                localStorage.removeItem('scholarship_user');
-                localStorage.removeItem('scholarship_token');
-                window.location.replace('auth.html');
+                // Backend may be cold-starting; keep cached display name if present.
+                try {
+                    const cached = JSON.parse(localStorage.getItem('scholarship_user') || 'null');
+                    if (cached && cached.fullName) {
+                        userInfo.textContent = '👤 ' + cached.fullName;
+                    }
+                } catch {}
             }
         }
 

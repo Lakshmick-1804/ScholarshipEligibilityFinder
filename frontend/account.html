@@ -84,11 +84,15 @@
                                     <option value="ST">ST</option>
                                     <option value="EWS">EWS</option>
                                     <option value="Minority">Minority</option>
+                                    <option value="EBC">EBC</option>
+                                    <option value="DNT">DNT</option>
+                                    <option value="Other">Other</option>
                                 </select>
                             </div>
                             <div class="form-group">
                                 <label for="prof-state">State</label>
-                                <input type="text" id="prof-state" placeholder="e.g. Karnataka">
+                                <input type="text" id="prof-state" list="state-options" placeholder="e.g. Karnataka">
+                                <datalist id="state-options"></datalist>
                             </div>
                             <div class="form-group">
                                 <label for="prof-phone">Phone (optional)</label>
@@ -154,7 +158,7 @@
         <p class="privacy">🔒 We never collect Aadhaar numbers, bank details or private documents.</p>
     </footer>
 
-    <script src="config.js?v=1"></script>
-    <script src="account.js?v=1"></script>
+    <script src="config.js?v=2"></script>
+    <script src="account.js?v=3"></script>
 </body>
 </html>

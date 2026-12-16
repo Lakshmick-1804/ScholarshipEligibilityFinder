@@ -16,7 +16,7 @@ import java.util.Map;
  * GET /api/meta
  */
 @RestController
-@RequestMapping("/api/meta")
+@RequestMapping("/api")
 @CrossOrigin(origins = "*")
 public class MetaController {
 
@@ -26,8 +26,13 @@ public class MetaController {
         this.jdbc = jdbc;
     }
 
+    @GetMapping("/health")
+    public Map<String, Object> health() {
+        return Map.of("status", "ok");
+    }
+
     @Cacheable("meta")
-    @GetMapping
+    @GetMapping("/meta")
     public Map<String, Object> meta() {
         Map<String, Object> response = new LinkedHashMap<>();
 

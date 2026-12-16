@@ -10,15 +10,6 @@ import java.util.List;
 
 /**
  * CORS for the REST API.
- *
- * <p>The default is {@code *} so the project works from localhost, a phone on
- * the LAN, and a static host without code changes. Authentication uses a Bearer
- * token, not cookies, so wildcard CORS does not automatically authenticate a
- * request. In production set:</p>
- *
- * <pre>APP_CORS_ALLOWED_ORIGINS=https://your-site.example</pre>
- *
- * <p>for a strict allow-list.</p>
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
@@ -34,14 +25,19 @@ public class WebConfig implements WebMvcConfigurer {
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         var mapping = registry.addMapping("/api/**")
-                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+                .allowedMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD")
                 .allowedHeaders("*")
                 .maxAge(3600);
 
         if (allowedOrigins.isEmpty() || allowedOrigins.contains("*")) {
             mapping.allowedOriginPatterns("*");
         } else {
-            mapping.allowedOrigins(allowedOrigins.toArray(String[]::new));
+            boolean hasWildcardPattern = allowedOrigins.stream().anyMatch(o -> o.contains("*"));
+            if (hasWildcardPattern) {
+                mapping.allowedOriginPatterns(allowedOrigins.toArray(String[]::new));
+            } else {
+                mapping.allowedOrigins(allowedOrigins.toArray(String[]::new));
+            }
         }
     }
 }

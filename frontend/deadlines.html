@@ -21,6 +21,7 @@
         .notif-list { list-style: none; padding: 0; margin: 0.75rem 0 0; display: grid; gap: 0.6rem; }
         .notif-item { border: 1px solid var(--border); border-radius: 10px; padding: 0.75rem 1rem; background: #fcfdff; display: flex; justify-content: space-between; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
         .notif-item.unread { border-left: 4px solid var(--brand); }
+        .email-meta { font-size: 0.86rem; color: var(--muted); margin: 0.35rem 0 0; }
     </style>
 </head>
 <body>
@@ -38,6 +39,7 @@
             <a href="deadlines.html" class="is-active">Deadline Tracker</a>
             <a href="browse.html">Browse</a>
             <a href="compare.html">Compare</a>
+            <a href="analytics.html">Analytics</a>
             <a href="account.html">My Profile</a>
         </nav>
     </header>
@@ -49,10 +51,11 @@
         </div>
 
         <section class="notif-panel" id="notifications">
-            <h3 style="margin-top:0;">Deadline Notifications (7 days, 3 days, 1 day before)</h3>
+            <h3 style="margin-top:0;">Deadline Reminders (7 days, 3 days, 1 day before)</h3>
             <p style="color:var(--muted);font-size:0.9rem;margin:0.25rem 0;">
-                Receive in-app alerts and optional mobile/desktop browser push notifications when a saved scholarship deadline is 7, 3, or 1 day away.
+                Automatically sends email reminders to your registered account email and creates in-app alerts when a saved scholarship deadline is 7, 3, or 1 day away. Browser push notifications are managed separately below.
             </p>
+            <p class="email-meta" id="email-reminder-info"></p>
             <div class="notif-prefs">
                 <label><input type="checkbox" id="pref-enabled" checked> Enable reminders</label>
                 <label><input type="checkbox" id="pref-7" checked> 7 days before</label>
@@ -71,8 +74,8 @@
         <details style="margin-top:1.5rem;background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:0.85rem 1.25rem;">
             <summary style="cursor:pointer;font-weight:600;color:var(--brand-dark);">DBMS Concepts Used in Deadline Tracker &amp; Notifications</summary>
             <p style="margin:0.5rem 0;font-size:0.9rem;">
-                <strong>Date Calculations &amp; Sorting:</strong> <code>DATEDIFF(s.application_deadline, CURDATE())</code> computes remaining days dynamically and sorts nearest deadlines first.<br>
-                <strong>Duplicate Prevention:</strong> <code>notifications</code> enforces <code>UNIQUE (user_id, scholarship_id, reminder_interval)</code> with <code>INSERT IGNORE</code> so the scheduler never sends duplicate reminders.
+                <strong>Date Calculations &amp; Sorting:</strong> Remaining days are computed in <code>Asia/Kolkata</code> timezone and sorted nearest deadlines first.<br>
+                <strong>Duplicate Prevention:</strong> <code>email_reminders</code> enforces <code>UNIQUE (user_id, scholarship_id, deadline_date, reminder_interval)</code> and <code>notifications</code> enforces <code>UNIQUE (user_id, scholarship_id, reminder_interval)</code> so scheduled jobs never send duplicate reminders.
             </p>
         </details>
     </main>
@@ -81,7 +84,7 @@
         <p class="privacy">🔒 Reminders and notifications are private to your account.</p>
     </footer>
 
-    <script src="config.js?v=1"></script>
-    <script src="deadlines.js?v=1"></script>
+    <script src="config.js?v=2"></script>
+    <script src="deadlines.js?v=2"></script>
 </body>
 </html>

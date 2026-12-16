@@ -16,8 +16,11 @@ const modalEl = document.getElementById('detail-modal');
 const modalBody = document.getElementById('modal-body');
 
 function esc(v) {
-    if (v === null || v === undefined) return '';
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return window.SEF.escapeHtml(v);
+}
+
+function fmtDate(v) {
+    return v ? (window.SEF.formatDate(v) || String(v)) : 'Not confirmed';
 }
 
 function authHeaders() {
@@ -25,8 +28,14 @@ function authHeaders() {
 }
 
 async function loadDashboard() {
+    statusEl.textContent = 'Loading your dashboard…';
     try {
-        const res = await fetch(`${API_BASE}/dashboard`, { headers: authHeaders() });
+        const res = await window.SEF.fetchWithTimeout(
+            `${API_BASE}/dashboard`,
+            { headers: authHeaders() },
+            35000,
+            () => { statusEl.textContent = 'Connecting to server (may take a few seconds if waking up)…'; }
+        );
         if (res.status === 401) {
             localStorage.removeItem('scholarship_token');
             localStorage.removeItem('scholarship_user');
@@ -42,7 +51,7 @@ async function loadDashboard() {
         renderSaved(data.savedScholarships || []);
         renderDeadlines(data.savedDeadlines || []);
     } catch (err) {
-        statusEl.textContent = `Could not load dashboard (${err.message}).`;
+        statusEl.innerHTML = `Could not load dashboard (${esc(err.message)}). <button type="button" class="btn btn-secondary btn-sm" onclick="window.location.reload()">Retry</button>`;
     }
 }
 
@@ -111,7 +120,7 @@ function renderRecommendations(recs, student) {
                     </div>
                     <p class="dash-meta">${esc(r.providerName)} • ${esc(r.educationLevelName || '')}</p>
                     <p class="dash-meta">${esc(r.benefitText || r.amountText || 'See details for benefits')}</p>
-                    <p class="dash-meta">Deadline: <strong>${esc(r.applicationDeadline || 'Not confirmed')}</strong></p>
+                    <p class="dash-meta">Deadline: <strong>${esc(fmtDate(r.applicationDeadline))}</strong></p>
                 </div>
                 <div class="dash-actions">
                     <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${r.id})">View Details</button>
@@ -133,7 +142,7 @@ function renderSaved(saved) {
                 <span class="badge-pill">${esc(s.applicationStatus)}</span>
             </div>
             <div class="dash-meta">${esc(s.providerName)} • ${esc(s.amountText || s.benefitText || '')}</div>
-            <div class="dash-meta">Deadline: ${esc(s.applicationDeadline || 'Not confirmed')} • Saved: ${esc(String(s.savedAt || '').slice(0, 10))}</div>
+            <div class="dash-meta">Deadline: ${esc(fmtDate(s.applicationDeadline))} • Saved: ${esc(String(s.savedAt || '').slice(0, 10))}</div>
             <div class="dash-actions">
                 <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${s.id})">View Details</button>
                 <button class="btn btn-secondary btn-sm" type="button" onclick="toggleSave(${s.id}, true)">Remove</button>
@@ -153,7 +162,7 @@ function renderDeadlines(deadlines) {
                 <strong>${esc(d.name)}</strong>
                 <span class="badge-pill badge-ok">${esc(d.daysRemaining)} day(s) left</span>
             </div>
-            <div class="dash-meta">${esc(d.providerName)} • Closes ${esc(d.applicationDeadline)}</div>
+            <div class="dash-meta">${esc(d.providerName)} • Closes ${esc(fmtDate(d.applicationDeadline))}</div>
             <div class="dash-actions">
                 <button class="btn btn-primary btn-sm" type="button" onclick="openDetails(${d.id})">View Details</button>
             </div>
@@ -162,27 +171,36 @@ function renderDeadlines(deadlines) {
 }
 
 window.toggleSave = async function (id, currentlySaved) {
-    const method = currentlySaved ? 'DELETE' : 'POST';
-    await fetch(`${API_BASE}/saved-scholarships/${id}`, { method, headers: authHeaders() });
-    loadDashboard();
+    try {
+        const method = currentlySaved ? 'DELETE' : 'POST';
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/saved-scholarships/${id}`, {
+            method,
+            headers: authHeaders()
+        }, 20000);
+        if (res.status === 401) { window.location.replace('auth.html'); return; }
+        loadDashboard();
+    } catch (err) {
+        statusEl.textContent = `Could not update saved list (${err.message}).`;
+    }
 };
 
 window.openDetails = async function (id) {
     modalEl.hidden = false;
     modalBody.innerHTML = '<p>Loading details…</p>';
     try {
-        const res = await fetch(`${API_BASE}/scholarships/${id}`);
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/scholarships/${id}`, {}, 20000);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const d = await res.json();
         document.getElementById('modal-title').textContent = d.name || 'Scholarship Details';
-        const link = d.applicationUrl || d.infoUrl;
+        const link = window.SEF.safeUrl(d.applicationUrl || d.infoUrl);
         modalBody.innerHTML = `
             <p><strong>Provider:</strong> ${esc(d.providerName)}</p>
             <p><strong>Benefits:</strong> ${esc(d.benefitText || d.amountText || '—')}</p>
             <p><strong>Eligibility:</strong> ${esc(d.eligibilityText || '—')}</p>
             <p><strong>Income Limit:</strong> ${esc(d.incomeLimitText || '—')}</p>
-            <p><strong>Deadline:</strong> ${esc(d.applicationDeadline || 'Not confirmed')} (${esc(d.applicationStatus)})</p>
+            <p><strong>Deadline:</strong> ${esc(fmtDate(d.applicationDeadline))} (${esc(d.applicationStatus)})</p>
             <p><strong>Documents:</strong> ${esc(d.requiredDocuments || '—')}</p>
-            ${link ? `<p><a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener">Open Official Portal ↗</a></p>` : ''}
+            ${link ? `<p><a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open Official Portal ↗</a></p>` : ''}
         `;
     } catch (e) {
         modalBody.innerHTML = `<p>Could not load details (${esc(e.message)}).</p>`;

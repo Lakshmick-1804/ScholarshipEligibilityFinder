@@ -35,11 +35,18 @@ async function loadAnalytics() {
     els.status.textContent = "Loading live figures…";
 
     try {
-        const response = await fetch(`${API_BASE}/analytics`);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const data = await response.json();
+        const data = await window.SEF.cachedJson("sef_analytics_v1", 300000, async () => {
+            const response = await window.SEF.fetchWithTimeout(
+                `${API_BASE}/analytics`,
+                {},
+                35000,
+                () => { els.status.textContent = "Connecting to server (may take a few seconds if waking up)…"; }
+            );
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        });
 
         els.status.textContent = "";
         renderStats(data);

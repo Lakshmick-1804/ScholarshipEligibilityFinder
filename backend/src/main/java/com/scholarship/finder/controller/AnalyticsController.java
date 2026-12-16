@@ -35,7 +35,7 @@ public class AnalyticsController {
     public Map<String, Object> analytics() {
         Map<String, Object> response = new LinkedHashMap<>();
 
-        response.put("totals", jdbc.queryForMap("""
+        Map<String, Object> summaryRow = jdbc.queryForMap("""
                 SELECT COUNT(*)                                        AS scholarships,
                        COUNT(DISTINCT provider_name)                   AS providers,
                        COALESCE(SUM(government_category = 'GOVERNMENT'), 0) AS government,
@@ -43,25 +43,36 @@ public class AnalyticsController {
                        COALESCE(SUM(application_status = 'OPEN'), 0)        AS openNow,
                        COALESCE(SUM(verification_status = 'VERIFIED'), 0)   AS verified,
                        COALESCE(SUM(verification_status = 'TO_BE_REVERIFIED'), 0) AS toBeReverified,
-                       COUNT(DISTINCT source_code)                     AS officialSources
+                       COUNT(DISTINCT source_code)                     AS officialSources,
+                       COALESCE(SUM(application_status = 'OPEN' AND (application_deadline IS NULL OR application_deadline >= CURDATE())), 0) AS openWithLiveDeadline,
+                       COALESCE(SUM(application_status = 'OPEN' AND application_deadline IS NOT NULL AND application_deadline >= CURDATE()), 0) AS openWithDatedDeadline,
+                       COUNT(amount_max)                               AS numericCount,
+                       MIN(COALESCE(amount_min, amount_max))           AS minAmount,
+                       MAX(amount_max)                                 AS maxAmount,
+                       ROUND(AVG(amount_max), 0)                       AS avgMaxAmount
                 FROM scholarships
                 WHERE status = 'ACTIVE'
-                """));
+                """);
 
-        response.put("openWithLiveDeadline", jdbc.queryForObject("""
-                SELECT COUNT(*) FROM scholarships
-                WHERE status = 'ACTIVE'
-                  AND application_status = 'OPEN'
-                  AND (application_deadline IS NULL OR application_deadline >= CURDATE())
-                """, Long.class));
+        Map<String, Object> totals = new LinkedHashMap<>();
+        totals.put("scholarships", summaryRow.get("scholarships"));
+        totals.put("providers", summaryRow.get("providers"));
+        totals.put("government", summaryRow.get("government"));
+        totals.put("private", summaryRow.get("private"));
+        totals.put("openNow", summaryRow.get("openNow"));
+        totals.put("verified", summaryRow.get("verified"));
+        totals.put("toBeReverified", summaryRow.get("toBeReverified"));
+        totals.put("officialSources", summaryRow.get("officialSources"));
+        response.put("totals", totals);
 
-        response.put("openWithDatedDeadline", jdbc.queryForObject("""
-                SELECT COUNT(*) FROM scholarships
-                WHERE status = 'ACTIVE'
-                  AND application_status = 'OPEN'
-                  AND application_deadline IS NOT NULL
-                  AND application_deadline >= CURDATE()
-                """, Long.class));
+        response.put("openWithLiveDeadline", summaryRow.get("openWithLiveDeadline"));
+        response.put("openWithDatedDeadline", summaryRow.get("openWithDatedDeadline"));
+
+        Map<String, Object> benefitStats = new LinkedHashMap<>();
+        benefitStats.put("numericCount", summaryRow.get("numericCount"));
+        benefitStats.put("minAmount", summaryRow.get("minAmount"));
+        benefitStats.put("maxAmount", summaryRow.get("maxAmount"));
+        benefitStats.put("avgMaxAmount", summaryRow.get("avgMaxAmount"));
 
         response.put("byLevel", jdbc.queryForList("""
                 SELECT el.display_name AS levelName, el.stage AS stage,
@@ -200,15 +211,7 @@ public class AnalyticsController {
                 FROM v_category_scholarship_counts
                 """));
 
-        response.put("benefitStats", jdbc.queryForMap("""
-                SELECT COUNT(amount_max) AS numericCount,
-                       MIN(COALESCE(amount_min, amount_max)) AS minAmount,
-                       MAX(amount_max) AS maxAmount,
-                       ROUND(AVG(amount_max), 0) AS avgMaxAmount
-                FROM scholarships
-                WHERE status = 'ACTIVE'
-                  AND amount_max IS NOT NULL
-                """));
+        response.put("benefitStats", benefitStats);
 
         return response;
     }

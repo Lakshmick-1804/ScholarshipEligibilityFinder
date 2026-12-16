@@ -2,6 +2,7 @@ package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.Scholarship;
 import com.scholarship.finder.repository.ScholarshipRepository;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,11 +21,9 @@ import java.util.Map;
 /**
  * BROWSE / SEARCH API.
  *
- * GET /api/scholarships        -> filtered catalogue (SQL, paginated)
- * GET /api/scholarships/{id}   -> full details for one record
- *
- * The filtering is done with real SQL (not in-memory loops) so the
- * Database Concepts page can show the same queries the app really uses.
+ * GET /api/scholarships         -> filtered catalogue (SQL, paginated)
+ * GET /api/scholarships/options -> lightweight list (id, name) for Compare dropdowns
+ * GET /api/scholarships/{id}    -> full details for one record
  */
 @RestController
 @RequestMapping("/api/scholarships")
@@ -41,10 +40,26 @@ public class BrowseController {
     }
 
     /**
+     * Lightweight, cached list of active scholarships (id and name) used by
+     * dropdowns on the Compare page without triggering multi-table joins.
+     */
+    @Cacheable("scholarshipOptions")
+    @GetMapping("/options")
+    public List<Map<String, Object>> options() {
+        return jdbc.queryForList("""
+                SELECT s.id, s.name, s.provider_name AS providerName
+                FROM scholarships s
+                WHERE s.status = 'ACTIVE'
+                ORDER BY (s.provider_name = 'Reliance Foundation') DESC,
+                         (s.application_status = 'OPEN') DESC,
+                         s.id
+                """, new MapSqlParameterSource());
+    }
+
+    /**
      * Returns a page of scholarship summaries.
-     *
-     * Every filter is optional. Example:
-     *   /api/scholarships?levelId=14&applicationStatus=OPEN&category=OBC
+     * Paginates scholarship IDs first, then resolves levels/categories only for
+     * the returned page so there is no Cartesian join explosion.
      */
     @GetMapping
     public Map<String, Object> browse(
@@ -109,14 +124,6 @@ public class BrowseController {
             params.addValue("stage", stage.trim().toUpperCase());
         }
 
-        String from = """
-                FROM scholarships s
-                LEFT JOIN scholarship_levels sl ON sl.scholarship_id = s.id
-                LEFT JOIN education_levels el ON el.id = sl.education_level_id
-                LEFT JOIN scholarship_categories sc ON sc.scholarship_id = s.id
-                LEFT JOIN categories c ON c.id = sc.category_id
-                """;
-
         String select = """
                 SELECT s.id, s.name, s.provider_name, s.provider_type,
                        s.government_category, s.scholarship_type,
@@ -125,18 +132,16 @@ public class BrowseController {
                        s.eligible_class_text, s.eligible_stage, s.amount_text,
                        s.income_limit_text, s.logo_url, s.record_origin,
                        s.application_url, s.notification_url,
-                       GROUP_CONCAT(DISTINCT el.display_name
-                           ORDER BY el.sort_order SEPARATOR ', ') AS levels,
-                       GROUP_CONCAT(DISTINCT c.name
-                           ORDER BY c.name SEPARATOR ', ') AS categories
-                """ + from + where + """
-                 GROUP BY s.id, s.name, s.provider_name, s.provider_type,
-                          s.government_category, s.scholarship_type,
-                          s.application_status, s.application_deadline,
-                          s.verification_status, s.last_verified_date,
-                          s.eligible_class_text, s.eligible_stage, s.amount_text,
-                          s.income_limit_text, s.logo_url, s.record_origin,
-                          s.application_url, s.notification_url
+                       (SELECT GROUP_CONCAT(el.display_name ORDER BY el.sort_order SEPARATOR ', ')
+                        FROM scholarship_levels sl
+                        JOIN education_levels el ON el.id = sl.education_level_id
+                        WHERE sl.scholarship_id = s.id) AS levels,
+                       (SELECT GROUP_CONCAT(c.name ORDER BY c.name SEPARATOR ', ')
+                        FROM scholarship_categories sc
+                        JOIN categories c ON c.id = sc.category_id
+                        WHERE sc.scholarship_id = s.id) AS categories
+                FROM scholarships s
+                """ + where + """
                  ORDER BY (s.provider_name = 'Reliance Foundation') DESC,
                           (s.application_status = 'OPEN') DESC,
                           s.id
@@ -148,10 +153,10 @@ public class BrowseController {
 
         List<Map<String, Object>> rows = jdbc.queryForList(select, params);
 
-        String countSql = "SELECT COUNT(DISTINCT s.id) " + from + where;
+        String countSql = "SELECT COUNT(*) FROM scholarships s " + where;
         Long total = jdbc.queryForObject(countSql, params, Long.class);
 
-        List<Map<String, Object>> items = new ArrayList<>();
+        List<Map<String, Object>> items = new ArrayList<>(rows.size());
         for (Map<String, Object> row : rows) {
             items.add(toSummary(row));
         }
@@ -169,7 +174,7 @@ public class BrowseController {
      * Returns everything the details panel needs, including linked
      * categories, education levels and admission routes.
      */
-    @GetMapping("/{id}")
+    @GetMapping("/{id:\\d+}")
     @Transactional(readOnly = true)
     public Map<String, Object> details(@PathVariable Integer id) {
         Scholarship s = scholarshipRepository.findById(id)
@@ -279,11 +284,6 @@ public class BrowseController {
         return item;
     }
 
-    /**
-     * JDBC returns DATE columns as java.sql.Date. Jackson would serialise that
-     * as an instant (for example 2026-12-14T18:30:00.000Z for 15 Dec 2026 in
-     * India), which shifts the day. Return a plain ISO date instead.
-     */
     private Object isoDate(Object value) {
         if (value instanceof java.sql.Date date) {
             return date.toLocalDate().toString();

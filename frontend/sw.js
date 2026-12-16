@@ -28,7 +28,9 @@ self.addEventListener('notificationclick', function (event) {
         clients.matchAll({ type: 'window', includeUncontrolled: true }).then(function (windowClients) {
             for (const client of windowClients) {
                 if ('focus' in client) {
-                    client.navigate(targetUrl);
+                    if ('navigate' in client) {
+                        return client.navigate(targetUrl).then(c => (c ? c.focus() : client.focus())).catch(() => client.focus());
+                    }
                     return client.focus();
                 }
             }

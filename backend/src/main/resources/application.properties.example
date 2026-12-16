@@ -98,3 +98,18 @@ spring.mail.password=${MAIL_PASSWORD:}
 spring.mail.properties.mail.smtp.auth=${MAIL_SMTP_AUTH:true}
 spring.mail.properties.mail.smtp.starttls.enable=${MAIL_STARTTLS:true}
 app.password-reset.from=${MAIL_FROM:${MAIL_USERNAME:}}
+app.mail.brevo-api-key=${BREVO_API_KEY:}
+app.mail.resend-api-key=${RESEND_API_KEY:}
+
+# Timezone, schema auto-ensure, and cron endpoint secret
+app.timezone=${APP_TIMEZONE:Asia/Kolkata}
+app.schema.auto-ensure=${APP_SCHEMA_AUTO_ENSURE:true}
+app.cron.secret=${CRON_SECRET:dev-cron-secret}
+
+# Web Push (VAPID) - optional
+app.push.vapid-public-key=${VAPID_PUBLIC_KEY:}
+app.push.vapid-private-key=${VAPID_PRIVATE_KEY:}
+app.push.vapid-subject=${VAPID_SUBJECT:mailto:admin@scholarshipfinder.app}
+
+spring.jpa.open-in-view=false
+spring.datasource.hikari.connection-init-sql=SET NAMES utf8mb4 COLLATE utf8mb4_0900_ai_ci

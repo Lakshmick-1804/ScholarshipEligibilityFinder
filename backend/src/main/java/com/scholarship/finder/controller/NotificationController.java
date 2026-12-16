@@ -1,6 +1,7 @@
 package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.User;
+import com.scholarship.finder.service.EmailService;
 import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -25,7 +26,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * In-app and Web Push notification endpoints for logged-in students.
+ * In-app, Email, and Web Push notification endpoints for logged-in students.
  */
 @RestController
 @RequestMapping("/api/notifications")
@@ -35,15 +36,18 @@ public class NotificationController {
     private final JdbcTemplate jdbc;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final NotificationService notificationService;
+    private final EmailService emailService;
 
     public NotificationController(SessionService sessionService,
                                   JdbcTemplate jdbc,
                                   NamedParameterJdbcTemplate namedJdbc,
-                                  NotificationService notificationService) {
+                                  NotificationService notificationService,
+                                  EmailService emailService) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
         this.namedJdbc = namedJdbc;
         this.notificationService = notificationService;
+        this.emailService = emailService;
     }
 
     @GetMapping
@@ -67,6 +71,7 @@ public class NotificationController {
                 ORDER BY n.created_at DESC
                 LIMIT 30
                 """, new MapSqlParameterSource("userId", user.getId()));
+        items.forEach(row -> row.put("applicationDeadline", isoDate(row.get("applicationDeadline"))));
 
         Map<String, Object> prefs = jdbc.queryForMap("""
                 SELECT notifications_enabled AS notificationsEnabled,
@@ -85,10 +90,38 @@ public class NotificationController {
                 "SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?",
                 Integer.class, user.getId());
 
+        List<Map<String, Object>> emailLogs;
+        try {
+            emailLogs = namedJdbc.queryForList("""
+                    SELECT er.id,
+                           er.scholarship_id AS scholarshipId,
+                           s.name AS scholarshipName,
+                           er.deadline_date AS deadlineDate,
+                           er.reminder_interval AS reminderInterval,
+                           er.reminder_type AS reminderType,
+                           er.recipient_email AS recipientEmail,
+                           er.sent_status AS sentStatus,
+                           er.sent_at AS sentAt
+                    FROM email_reminders er
+                    JOIN scholarships s ON s.id = er.scholarship_id
+                    WHERE er.user_id = :userId
+                    ORDER BY er.created_at DESC
+                    LIMIT 20
+                    """, new MapSqlParameterSource("userId", user.getId()));
+            emailLogs.forEach(row -> row.put("deadlineDate", isoDate(row.get("deadlineDate"))));
+        } catch (Exception ex) {
+            emailLogs = List.of();
+        }
+
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("notifications", items);
         result.put("unreadCount", unreadCount == null ? 0 : unreadCount);
         result.put("preferences", prefs);
+        result.put("userEmail", user.getEmail());
+        result.put("emailConfigured", emailService.isConfigured());
+        result.put("emailProvider", emailService.getActiveProviderName());
+        result.put("emailReminders", emailLogs);
+        result.put("timezone", notificationService.getAppZone().getId());
         result.put("pushConfigured", notificationService.isPushConfigured());
         result.put("vapidPublicKey", notificationService.getVapidPublicKey());
         result.put("pushSubscribed", subCount != null && subCount > 0);
@@ -146,7 +179,7 @@ public class NotificationController {
     public ResponseEntity<Map<String, Object>> unsubscribe(HttpServletRequest request) {
         User user = requireUser(request);
         jdbc.update("DELETE FROM push_subscriptions WHERE user_id = ?", user.getId());
-        return ResponseEntity.ok(Map.of("success", true, "message", "Push notifications disabled."));
+        return ResponseEntity.ok(Map.of("success", true, "message", "Browser push notifications disabled."));
     }
 
     @PostMapping("/{id}/read")
@@ -160,21 +193,42 @@ public class NotificationController {
     public ResponseEntity<Map<String, Object>> testSchedule(@RequestBody(required = false) Map<String, Object> body,
                                                             HttpServletRequest request) {
         User user = requireUser(request);
-        LocalDate refDate = LocalDate.now();
+        LocalDate refDate = notificationService.todayInAppZone();
         if (body != null && body.get("testDate") != null && !body.get("testDate").toString().isBlank()) {
-            refDate = LocalDate.parse(body.get("testDate").toString().trim());
+            try {
+                refDate = LocalDate.parse(body.get("testDate").toString().trim());
+            } catch (Exception ex) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Invalid testDate format (expected YYYY-MM-DD).");
+            }
         }
-        int created = notificationService.processDeadlineReminders(refDate, user.getId());
-        return ResponseEntity.ok(Map.of(
-                "success", true,
-                "referenceDate", refDate.toString(),
-                "notificationsCreated", created));
+        NotificationService.ReminderRunSummary summary =
+                notificationService.processDeadlineRemindersDetailed(refDate, user.getId());
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("success", true);
+        out.put("referenceDate", summary.referenceDate());
+        out.put("timezone", summary.timezone());
+        out.put("emailConfigured", summary.emailConfigured());
+        out.put("emailProvider", summary.emailProvider());
+        out.put("notificationsCreated", summary.notificationsCreated());
+        out.put("emailsSent", summary.emailsSent());
+        out.put("emailsFailed", summary.emailsFailed());
+        out.put("emailsSkipped", summary.emailsSkipped());
+        out.put("pushesSent", summary.pushesSent());
+        return ResponseEntity.ok(out);
     }
 
     private User requireUser(HttpServletRequest request) {
         String token = sessionService.extractBearerToken(request);
         return sessionService.validate(token)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Please sign in first."));
+    }
+
+    private Object isoDate(Object value) {
+        if (value instanceof java.sql.Date date) return date.toLocalDate().toString();
+        if (value instanceof java.sql.Timestamp ts) return ts.toLocalDateTime().toLocalDate().toString();
+        if (value instanceof java.util.Date date) return new java.sql.Date(date.getTime()).toLocalDate().toString();
+        return value;
     }
 
     private int toBit(Object val, int def) {

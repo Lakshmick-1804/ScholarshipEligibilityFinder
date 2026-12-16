@@ -12,8 +12,11 @@ const modalEl = document.getElementById('detail-modal');
 const modalBody = document.getElementById('modal-body');
 
 function esc(v) {
-    if (v === null || v === undefined) return '';
-    return String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    return window.SEF.escapeHtml(v);
+}
+
+function fmtDate(v) {
+    return v ? (window.SEF.formatDate(v) || String(v)) : 'Not confirmed';
 }
 
 function authHeaders() {
@@ -23,8 +26,15 @@ function authHeaders() {
 async function loadSaved() {
     statusEl.textContent = 'Loading saved scholarships…';
     try {
-        const res = await fetch(`${API_BASE}/saved-scholarships`, { headers: authHeaders() });
+        const res = await window.SEF.fetchWithTimeout(
+            `${API_BASE}/saved-scholarships`,
+            { headers: authHeaders() },
+            35000,
+            () => { statusEl.textContent = 'Connecting to server (may take a few seconds if waking up)…'; }
+        );
         if (res.status === 401) {
+            localStorage.removeItem('scholarship_token');
+            localStorage.removeItem('scholarship_user');
             window.location.replace('auth.html');
             return;
         }
@@ -33,7 +43,7 @@ async function loadSaved() {
         statusEl.textContent = items.length ? `${items.length} saved scholarship(s)` : '';
         renderSaved(items);
     } catch (e) {
-        statusEl.textContent = `Could not load saved scholarships (${e.message}).`;
+        statusEl.innerHTML = `Could not load saved scholarships (${esc(e.message)}). <button type="button" class="btn btn-secondary" onclick="window.location.reload()">Retry</button>`;
     }
 }
 
@@ -61,7 +71,7 @@ function renderSaved(items) {
             </div>
             <p class="browse-benefit">${esc(s.benefitText || s.amountText || 'See official portal for benefit details.')}</p>
             <p class="browse-meta">
-                Deadline: <strong>${esc(s.applicationDeadline || 'Not confirmed')}</strong><br>
+                Deadline: <strong>${esc(fmtDate(s.applicationDeadline))}</strong><br>
                 Saved on: ${esc(String(s.savedAt || '').slice(0, 10))}
             </p>
             <div class="browse-actions" style="display:flex;flex-wrap:wrap;gap:0.5rem;margin-top:0.75rem;">
@@ -73,26 +83,40 @@ function renderSaved(items) {
 }
 
 window.removeSaved = async function (id) {
-    await fetch(`${API_BASE}/saved-scholarships/${id}`, { method: 'DELETE', headers: authHeaders() });
-    loadSaved();
+    try {
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/saved-scholarships/${id}`, {
+            method: 'DELETE',
+            headers: authHeaders()
+        }, 20000);
+        if (res.status === 401) {
+            localStorage.removeItem('scholarship_token');
+            localStorage.removeItem('scholarship_user');
+            window.location.replace('auth.html');
+            return;
+        }
+        loadSaved();
+    } catch (e) {
+        statusEl.textContent = `Could not remove scholarship (${e.message}).`;
+    }
 };
 
 window.openDetails = async function (id) {
     modalEl.hidden = false;
     modalBody.innerHTML = '<p>Loading details…</p>';
     try {
-        const res = await fetch(`${API_BASE}/scholarships/${id}`);
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/scholarships/${id}`, {}, 20000);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const d = await res.json();
         document.getElementById('modal-title').textContent = d.name || 'Scholarship Details';
-        const link = d.applicationUrl || d.infoUrl;
+        const link = window.SEF.safeUrl(d.applicationUrl || d.infoUrl);
         modalBody.innerHTML = `
             <p><strong>Provider:</strong> ${esc(d.providerName)}</p>
             <p><strong>Benefits:</strong> ${esc(d.benefitText || d.amountText || '—')}</p>
             <p><strong>Eligibility:</strong> ${esc(d.eligibilityText || '—')}</p>
             <p><strong>Income Limit:</strong> ${esc(d.incomeLimitText || '—')}</p>
-            <p><strong>Deadline:</strong> ${esc(d.applicationDeadline || 'Not confirmed')} (${esc(d.applicationStatus)})</p>
+            <p><strong>Deadline:</strong> ${esc(fmtDate(d.applicationDeadline))} (${esc(d.applicationStatus)})</p>
             <p><strong>Documents:</strong> ${esc(d.requiredDocuments || '—')}</p>
-            ${link ? `<p><a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener">Open Official Portal ↗</a></p>` : ''}
+            ${link ? `<p><a class="btn btn-primary" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open Official Portal ↗</a></p>` : ''}
         `;
     } catch (e) {
         modalBody.innerHTML = `<p>Could not load details (${esc(e.message)}).</p>`;

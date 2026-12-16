@@ -1,6 +1,7 @@
 package com.scholarship.finder.repository;
 
 import com.scholarship.finder.model.Scholarship;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -15,17 +16,10 @@ import java.util.List;
 public interface ScholarshipRepository extends JpaRepository<Scholarship, Integer> {
 
     /**
-     * Find every scholarship that:
-     *   - covers the selected education level, and
-     *   - has status ACTIVE (UNDER_REVIEW / CLOSED rows are skipped)
-     *
-     * @Query lets us write JPQL (Java-flavoured SQL). We use it here
-     * because the relationship goes through the `scholarship_levels`
-     * link table, which is easier to express explicitly.
-     *
-     * "join s.levels l" walks: scholarship -> its levels -> filter by id
-     * "distinct" stops the same scholarship appearing twice.
+     * Find every active scholarship covering the selected education level,
+     * eagerly fetching eligibility rules in a single query to avoid N+1 queries.
      */
+    @EntityGraph(attributePaths = "rules")
     @Query("""
             select distinct s
             from Scholarship s

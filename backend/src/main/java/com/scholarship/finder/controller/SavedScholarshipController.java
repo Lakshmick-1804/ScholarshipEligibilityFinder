@@ -1,6 +1,7 @@
 package com.scholarship.finder.controller;
 
 import com.scholarship.finder.model.User;
+import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -18,6 +19,8 @@ import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 
@@ -31,17 +34,20 @@ public class SavedScholarshipController {
 
     private final SessionService sessionService;
     private final NamedParameterJdbcTemplate jdbc;
+    private final NotificationService notificationService;
 
     public SavedScholarshipController(SessionService sessionService,
-                                      NamedParameterJdbcTemplate jdbc) {
+                                      NamedParameterJdbcTemplate jdbc,
+                                      NotificationService notificationService) {
         this.sessionService = sessionService;
         this.jdbc = jdbc;
+        this.notificationService = notificationService;
     }
 
     @GetMapping("/saved-scholarships")
     public List<Map<String, Object>> listSaved(HttpServletRequest request) {
         User user = requireUser(request);
-        return jdbc.queryForList("""
+        List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT s.id,
                        s.name,
                        s.provider_name AS providerName,
@@ -50,7 +56,6 @@ public class SavedScholarshipController {
                        s.amount_text AS amountText,
                        s.application_status AS applicationStatus,
                        s.application_deadline AS applicationDeadline,
-                       DATEDIFF(s.application_deadline, CURDATE()) AS daysRemaining,
                        s.verification_status AS verificationStatus,
                        s.application_url AS applicationUrl,
                        s.info_url AS infoUrl,
@@ -60,6 +65,9 @@ public class SavedScholarshipController {
                 WHERE ss.user_id = :userId
                 ORDER BY ss.saved_at DESC
                 """, new MapSqlParameterSource("userId", user.getId()));
+        LocalDate today = notificationService.todayInAppZone();
+        rows.forEach(row -> normalizeDeadline(row, today));
+        return rows;
     }
 
     @GetMapping("/saved-scholarships/ids")
@@ -100,6 +108,16 @@ public class SavedScholarshipController {
         jdbc.update("DELETE FROM saved_scholarships WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
         jdbc.update("DELETE FROM scholarship_reminders WHERE user_id = :userId AND scholarship_id = :scholarshipId", params);
         jdbc.update("DELETE FROM notifications WHERE user_id = :userId AND scholarship_id = :scholarshipId AND is_read = 0", params);
+        try {
+            jdbc.update("""
+                    DELETE FROM email_reminders
+                    WHERE user_id = :userId
+                      AND scholarship_id = :scholarshipId
+                      AND sent_status <> 'SENT'
+                    """, params);
+        } catch (Exception ignored) {
+            // Keep remove resilient if table is absent during isolated tests.
+        }
 
         return ResponseEntity.ok(Map.of(
                 "success", true,
@@ -109,18 +127,17 @@ public class SavedScholarshipController {
 
     /**
      * Deadline Tracker: returns ONLY scholarships saved by the logged-in student,
-     * ordered by nearest deadline first.
+     * ordered by nearest deadline first (using Asia/Kolkata date).
      */
     @GetMapping("/deadlines")
     public List<Map<String, Object>> savedDeadlines(HttpServletRequest request) {
         User user = requireUser(request);
-        return jdbc.queryForList("""
+        List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT s.id,
                        s.name,
                        s.provider_name AS providerName,
                        s.application_status AS applicationStatus,
                        s.application_deadline AS applicationDeadline,
-                       DATEDIFF(s.application_deadline, CURDATE()) AS daysRemaining,
                        s.application_url AS applicationUrl,
                        s.info_url AS infoUrl,
                        ss.saved_at AS savedAt
@@ -128,17 +145,28 @@ public class SavedScholarshipController {
                 JOIN scholarships s ON s.id = ss.scholarship_id
                 WHERE ss.user_id = :userId
                   AND s.status = 'ACTIVE'
-                ORDER BY (s.application_deadline IS NULL) ASC,
-                         (s.application_deadline < CURDATE()) ASC,
-                         s.application_deadline ASC,
-                         s.id ASC
                 """, new MapSqlParameterSource("userId", user.getId()));
+
+        LocalDate today = notificationService.todayInAppZone();
+        rows.forEach(row -> normalizeDeadline(row, today));
+        rows.sort(Comparator
+                .comparing((Map<String, Object> r) -> r.get("daysRemaining") == null ? 1 : 0)
+                .thenComparing(r -> {
+                    Object d = r.get("daysRemaining");
+                    return (d instanceof Number n && n.longValue() < 0) ? 1 : 0;
+                })
+                .thenComparing(r -> {
+                    Object d = r.get("daysRemaining");
+                    return d instanceof Number n ? n.longValue() : Long.MAX_VALUE;
+                })
+                .thenComparing(r -> ((Number) r.get("id")).intValue()));
+        return rows;
     }
 
     @GetMapping("/reminders")
     public List<Map<String, Object>> listReminders(HttpServletRequest request) {
         User user = requireUser(request);
-        return jdbc.queryForList("""
+        List<Map<String, Object>> rows = jdbc.queryForList("""
                 SELECT r.id,
                        r.scholarship_id AS scholarshipId,
                        s.name AS scholarshipName,
@@ -152,6 +180,13 @@ public class SavedScholarshipController {
                 WHERE r.user_id = :userId
                 ORDER BY r.reminder_date ASC
                 """, new MapSqlParameterSource("userId", user.getId()));
+        rows.forEach(row -> {
+            LocalDate dl = toLocalDate(row.get("applicationDeadline"));
+            if (dl != null) row.put("applicationDeadline", dl.toString());
+            LocalDate rd = toLocalDate(row.get("reminderDate"));
+            if (rd != null) row.put("reminderDate", rd.toString());
+        });
+        return rows;
     }
 
     @PostMapping("/reminders")
@@ -193,6 +228,31 @@ public class SavedScholarshipController {
                 .addValue("userId", user.getId())
                 .addValue("scholarshipId", scholarshipId));
         return ResponseEntity.ok(Map.of("success", true, "message", "Reminder removed."));
+    }
+
+    private void normalizeDeadline(Map<String, Object> row, LocalDate today) {
+        LocalDate deadline = toLocalDate(row.get("applicationDeadline"));
+        if (deadline == null) {
+            row.put("applicationDeadline", null);
+            row.put("daysRemaining", null);
+        } else {
+            row.put("applicationDeadline", deadline.toString());
+            row.put("daysRemaining", ChronoUnit.DAYS.between(today, deadline));
+        }
+    }
+
+    private LocalDate toLocalDate(Object value) {
+        if (value instanceof java.sql.Date date) return date.toLocalDate();
+        if (value instanceof java.sql.Timestamp ts) return ts.toLocalDateTime().toLocalDate();
+        if (value instanceof LocalDate ld) return ld;
+        if (value != null) {
+            try {
+                return LocalDate.parse(value.toString().substring(0, 10));
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private User requireUser(HttpServletRequest request) {

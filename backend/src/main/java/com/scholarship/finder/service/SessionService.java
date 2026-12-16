@@ -12,29 +12,38 @@ import org.springframework.transaction.annotation.Transactional;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Base64;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Server-side session management.
- *
- * <p>The browser gets a random opaque token. The database stores only its
- * SHA-256 hash, so reading the database does not reveal usable tokens. Sessions
- * expire automatically, can be revoked on logout, and are invalidated when the
- * password changes.</p>
+ * Server-side session management with short-lived in-memory validation cache
+ * to avoid repeated database round-trips across parallel frontend API calls.
  */
 @Service
 public class SessionService {
     private static final int TOKEN_BYTES = 32;
     private static final int MAX_ACTIVE_SESSIONS = 10;
+    private static final long VALIDATION_CACHE_TTL_MS = 20_000L;
 
     private final UserSessionRepository sessionRepository;
     private final UserRepository userRepository;
     private final SecureRandom secureRandom = new SecureRandom();
     private final int sessionDays;
+    private final Map<String, CachedSession> validationCache = new ConcurrentHashMap<>();
+
+    private record CachedSession(Integer userId, LocalDateTime expiresAt, long cachedAtMs) {
+        boolean isFresh(long nowMs) {
+            return (nowMs - cachedAtMs) < VALIDATION_CACHE_TTL_MS
+                    && expiresAt != null
+                    && expiresAt.isAfter(LocalDateTime.now());
+        }
+    }
 
     public SessionService(UserSessionRepository sessionRepository,
                           UserRepository userRepository,
@@ -46,7 +55,6 @@ public class SessionService {
 
     @Transactional
     public String createSession(User user, HttpServletRequest request) {
-        // Keep the table small and limit the number of devices per account.
         List<UserSession> active = sessionRepository
                 .findByUserIdAndRevokedAtIsNullOrderByCreatedAtDesc(user.getId());
         LocalDateTime now = LocalDateTime.now();
@@ -55,21 +63,25 @@ public class SessionService {
             if (old.getRevokedAt() == null) {
                 old.setRevokedAt(now);
                 sessionRepository.save(old);
+                validationCache.remove(old.getTokenHash());
             }
         }
 
         byte[] random = new byte[TOKEN_BYTES];
         secureRandom.nextBytes(random);
         String token = Base64.getUrlEncoder().withoutPadding().encodeToString(random);
+        String tokenHash = hashToken(token);
+        LocalDateTime expiresAt = now.plusDays(sessionDays);
 
         UserSession session = new UserSession();
         session.setUserId(user.getId());
-        session.setTokenHash(hashToken(token));
-        session.setExpiresAt(now.plusDays(sessionDays));
+        session.setTokenHash(tokenHash);
+        session.setExpiresAt(expiresAt);
         session.setUserAgent(truncate(request.getHeader("User-Agent"), 255));
         session.setIpAddress(truncate(request.getRemoteAddr(), 45));
         sessionRepository.save(session);
 
+        validationCache.put(tokenHash, new CachedSession(user.getId(), expiresAt, Instant.now().toEpochMilli()));
         return token;
     }
 
@@ -79,14 +91,23 @@ public class SessionService {
             return Optional.empty();
         }
 
-        Optional<UserSession> sessionOpt = sessionRepository.findByTokenHash(hashToken(token));
+        String tokenHash = hashToken(token);
+        long nowMs = Instant.now().toEpochMilli();
+        CachedSession cached = validationCache.get(tokenHash);
+        if (cached != null && cached.isFresh(nowMs)) {
+            return userRepository.findById(cached.userId());
+        }
+
+        Optional<UserSession> sessionOpt = sessionRepository.findByTokenHash(tokenHash);
         if (sessionOpt.isEmpty()) {
+            validationCache.remove(tokenHash);
             return Optional.empty();
         }
 
         UserSession session = sessionOpt.get();
         LocalDateTime now = LocalDateTime.now();
         if (session.getRevokedAt() != null || !session.getExpiresAt().isAfter(now)) {
+            validationCache.remove(tokenHash);
             if (session.getRevokedAt() == null) {
                 session.setRevokedAt(now);
                 sessionRepository.save(session);
@@ -94,13 +115,13 @@ public class SessionService {
             return Optional.empty();
         }
 
-        // Avoid a database write on every single request.
         if (session.getLastUsedAt() == null
-                || session.getLastUsedAt().isBefore(now.minusMinutes(5))) {
+                || session.getLastUsedAt().isBefore(now.minusMinutes(10))) {
             session.setLastUsedAt(now);
             sessionRepository.save(session);
         }
 
+        validationCache.put(tokenHash, new CachedSession(session.getUserId(), session.getExpiresAt(), nowMs));
         return userRepository.findById(session.getUserId());
     }
 
@@ -109,7 +130,9 @@ public class SessionService {
         if (token == null || token.isBlank()) {
             return;
         }
-        sessionRepository.findByTokenHash(hashToken(token)).ifPresent(session -> {
+        String tokenHash = hashToken(token);
+        validationCache.remove(tokenHash);
+        sessionRepository.findByTokenHash(tokenHash).ifPresent(session -> {
             if (session.getRevokedAt() == null) {
                 session.setRevokedAt(LocalDateTime.now());
                 sessionRepository.save(session);
@@ -122,10 +145,14 @@ public class SessionService {
         if (userId == null) {
             return;
         }
-        if (currentToken == null || currentToken.isBlank()) {
+        String keepHash = (currentToken == null || currentToken.isBlank()) ? null : hashToken(currentToken);
+        validationCache.entrySet().removeIf(entry ->
+                userId.equals(entry.getValue().userId()) && !entry.getKey().equals(keepHash));
+
+        if (keepHash == null) {
             revokeAllSessions(userId);
         } else {
-            sessionRepository.revokeAllExcept(userId, hashToken(currentToken), LocalDateTime.now());
+            sessionRepository.revokeAllExcept(userId, keepHash, LocalDateTime.now());
         }
     }
 
@@ -134,6 +161,7 @@ public class SessionService {
         if (userId == null) {
             return;
         }
+        validationCache.entrySet().removeIf(entry -> userId.equals(entry.getValue().userId()));
         sessionRepository.revokeAllForUser(userId, LocalDateTime.now());
     }
 

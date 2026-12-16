@@ -47,14 +47,14 @@ function showFatal(message) {
 }
 
 async function api(path, options = {}) {
-    const response = await fetch(`${API_BASE}${path}`, {
+    const response = await window.SEF.fetchWithTimeout(`${API_BASE}${path}`, {
         ...options,
         headers: {
             'Content-Type': 'application/json',
             Authorization: `Bearer ${token}`,
             ...(options.headers || {})
         }
-    });
+    }, 35000);
 
     let data = null;
     try {
@@ -119,31 +119,55 @@ async function loadAccount() {
     }
 
     try {
-        const [meData, profData, levels, insts] = await Promise.all([
+        const [meData, profData, levels, insts, states] = await Promise.all([
             api('/auth/me', { method: 'GET' }),
             api('/profile', { method: 'GET' }),
-            fetch(`${API_BASE}/education-levels`).then(r => r.json()),
-            fetch(`${API_BASE}/institutions`).then(r => r.json())
+            window.SEF.cachedJson('sef_levels_v1', 600000, () =>
+                window.SEF.fetchWithTimeout(`${API_BASE}/education-levels`, {}, 35000).then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+            ),
+            window.SEF.cachedJson('sef_institutions_v1', 600000, () =>
+                window.SEF.fetchWithTimeout(`${API_BASE}/institutions`, {}, 35000).then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+            ),
+            window.SEF.cachedJson('sef_states_v1', 600000, () =>
+                window.SEF.fetchWithTimeout(`${API_BASE}/states`, {}, 35000).then(r => {
+                    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+                    return r.json();
+                })
+            ).catch(() => [])
         ]);
         updateStoredUser(meData.user);
         loading.hidden = true;
         content.hidden = false;
         renderUser();
-        populateProfileForm(profData, levels, insts);
+        populateProfileForm(profData, levels, insts, states);
     } catch (error) {
         if (error.message !== 'Your session has expired.') {
-            showFatal('Could not load your account. Is the backend running?');
+            showFatal(`Could not load your account (${error.message}). Please make sure the backend is running and refresh.`);
         }
     }
 }
 
-function populateProfileForm(prof, levels, insts) {
+function populateProfileForm(prof, levels, insts, states) {
     const levelSel = document.getElementById('prof-level');
     const instSel = document.getElementById('prof-institution');
+    const stateList = document.getElementById('state-options');
+    const esc = window.SEF.escapeHtml;
     levelSel.innerHTML = `<option value="">-- Select level --</option>` +
-        (levels || []).map(l => `<option value="${l.id}">${l.displayName}</option>`).join('');
+        (levels || []).map(l => `<option value="${esc(l.id)}">${esc(l.displayName)}</option>`).join('');
     instSel.innerHTML = `<option value="">-- Select institution --</option>` +
-        (insts || []).map(i => `<option value="${i.id}">${i.name}</option>`).join('');
+        (insts || []).map(i => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join('');
+    if (stateList && Array.isArray(states)) {
+        stateList.innerHTML = states
+            .filter(s => s.type !== 'ALL_INDIA')
+            .map(s => `<option value="${esc(s.name)}">`)
+            .join('');
+    }
 
     document.getElementById('prof-name').value = prof.fullName || '';
     levelSel.value = prof.educationLevelId || '';

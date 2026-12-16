@@ -122,10 +122,16 @@ document.addEventListener("click", async function (event) {
     const isSaved = savedIds.has(id);
     btn.disabled = true;
     try {
-        const res = await fetch(`${API_BASE}/saved-scholarships/${id}`, {
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/saved-scholarships/${id}`, {
             method: isSaved ? "DELETE" : "POST",
             headers: { Authorization: `Bearer ${token}` }
-        });
+        }, 20000);
+        if (res.status === 401) {
+            localStorage.removeItem("scholarship_token");
+            localStorage.removeItem("scholarship_user");
+            window.location.replace("auth.html");
+            return;
+        }
         if (res.ok) {
             if (isSaved) savedIds.delete(id);
             else savedIds.add(id);
@@ -160,7 +166,12 @@ async function loadLevels() {
     showStatus("Loading education levels…");
 
     try {
-        const response = await fetch(`${API_BASE}/education-levels`);
+        const response = await window.SEF.fetchWithTimeout(
+            `${API_BASE}/education-levels`,
+            {},
+            35000,
+            function () { showStatus("Waking up server (may take a few seconds)…"); }
+        );
 
         /* fetch() only rejects on network errors. A 404 or 500 is still
            a "successful" response, so we must check .ok ourselves. */
@@ -395,12 +406,13 @@ async function loadStates() {
     }
 
     try {
-        const response = await fetch(`${API_BASE}/states`);
-        if (!response.ok) {
-            throw new Error(`server returned ${response.status}`);
-        }
-
-        const states = await response.json();
+        const states = await window.SEF.cachedJson("sef_states_v1", 600000, async () => {
+            const response = await window.SEF.fetchWithTimeout(`${API_BASE}/states`, {}, 35000);
+            if (!response.ok) {
+                throw new Error(`server returned ${response.status}`);
+            }
+            return response.json();
+        });
 
         els.stateSelect.innerHTML = '<option value="">Select your state</option>';
 
@@ -441,10 +453,12 @@ els.form.addEventListener("submit", async function (event) {
         const token = localStorage.getItem("scholarship_token");
         const headers = { "Content-Type": "application/json" };
         if (token) headers["Authorization"] = `Bearer ${token}`;
-        const response = await fetch(`${API_BASE}/scholarships/search`, {
+        const response = await window.SEF.fetchWithTimeout(`${API_BASE}/scholarships/search`, {
             method: "POST",
             headers,
             body: JSON.stringify(payload)
+        }, 40000, () => {
+            els.searchBtn.textContent = "Waking server & matching…";
         });
 
         if (!response.ok) {

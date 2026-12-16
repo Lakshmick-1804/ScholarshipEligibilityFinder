@@ -114,7 +114,7 @@ public class GoogleTokenVerifier {
         }
 
         String subject = payload.path("sub").asText("");
-        String email = payload.path("email").asText("").trim().toLowerCase();
+        String email = payload.path("email").asText("").trim().toLowerCase(java.util.Locale.ROOT);
         if (subject.isBlank() || email.isBlank()) {
             throw new GoogleTokenException("Google did not return an account identifier or email address.");
         }

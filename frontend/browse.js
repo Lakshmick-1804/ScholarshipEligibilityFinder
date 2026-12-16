@@ -63,12 +63,16 @@ async function loadSavedIds() {
     const token = localStorage.getItem("scholarship_token");
     if (!token) return;
     try {
-        const res = await fetch(`${API_BASE}/saved-scholarships/ids`, {
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/saved-scholarships/ids`, {
             headers: { Authorization: `Bearer ${token}` }
-        });
+        }, 20000);
         if (res.ok) {
             const ids = await res.json();
             ids.forEach(id => state.savedIds.add(Number(id)));
+            document.querySelectorAll(".btn-save-sch[data-save-id]").forEach(el => {
+                const sid = Number(el.dataset.saveId);
+                el.textContent = state.savedIds.has(sid) ? "Saved ✓" : "Save Scholarship";
+            });
         }
     } catch {}
 }
@@ -85,10 +89,16 @@ document.addEventListener("click", async function (event) {
     const isSaved = state.savedIds.has(id);
     btn.disabled = true;
     try {
-        const res = await fetch(`${API_BASE}/saved-scholarships/${id}`, {
+        const res = await window.SEF.fetchWithTimeout(`${API_BASE}/saved-scholarships/${id}`, {
             method: isSaved ? "DELETE" : "POST",
             headers: { Authorization: `Bearer ${token}` }
-        });
+        }, 20000);
+        if (res.status === 401) {
+            localStorage.removeItem("scholarship_token");
+            localStorage.removeItem("scholarship_user");
+            window.location.replace("auth.html");
+            return;
+        }
         if (res.ok) {
             if (isSaved) state.savedIds.delete(id);
             else state.savedIds.add(id);
@@ -132,11 +142,13 @@ function bindEvents() {
    --------------------------------------------------------------------- */
 async function loadMeta() {
     try {
-        const response = await fetch(`${API_BASE}/meta`);
-        if (!response.ok) {
-            throw new Error(`HTTP ${response.status}`);
-        }
-        const meta = await response.json();
+        const meta = await window.SEF.cachedJson("sef_meta_v1", 600000, async () => {
+            const response = await window.SEF.fetchWithTimeout(`${API_BASE}/meta`, {}, 35000);
+            if (!response.ok) {
+                throw new Error(`HTTP ${response.status}`);
+            }
+            return response.json();
+        });
 
         setOptions(els.level, "All levels",
             meta.levels || [], "id", "displayName");
@@ -212,7 +224,12 @@ async function loadResults() {
     params.set("size", String(PAGE_SIZE));
 
     try {
-        const response = await fetch(`${API_BASE}/scholarships?${params.toString()}`);
+        const response = await window.SEF.fetchWithTimeout(
+            `${API_BASE}/scholarships?${params.toString()}`,
+            {},
+            35000,
+            () => { els.statusText.textContent = "Connecting to server (may take a few seconds if waking up)…"; }
+        );
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }
@@ -411,7 +428,7 @@ async function openDetails(id) {
     els.modalFooter.innerHTML = "";
 
     try {
-        const response = await fetch(`${API_BASE}/scholarships/${id}`);
+        const response = await window.SEF.fetchWithTimeout(`${API_BASE}/scholarships/${id}`, {}, 25000);
         if (!response.ok) {
             throw new Error(`HTTP ${response.status}`);
         }

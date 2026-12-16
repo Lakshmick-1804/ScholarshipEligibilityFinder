@@ -4,6 +4,7 @@ import com.scholarship.finder.dto.ScholarshipResult;
 import com.scholarship.finder.dto.StudentProfile;
 import com.scholarship.finder.model.User;
 import com.scholarship.finder.service.MatchingService;
+import com.scholarship.finder.service.NotificationService;
 import com.scholarship.finder.service.SessionService;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.http.HttpStatus;
@@ -14,6 +15,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.LocalDate;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,13 +35,16 @@ public class DashboardController {
     private final SessionService sessionService;
     private final NamedParameterJdbcTemplate namedJdbc;
     private final MatchingService matchingService;
+    private final NotificationService notificationService;
 
     public DashboardController(SessionService sessionService,
                                NamedParameterJdbcTemplate namedJdbc,
-                               MatchingService matchingService) {
+                               MatchingService matchingService,
+                               NotificationService notificationService) {
         this.sessionService = sessionService;
         this.namedJdbc = namedJdbc;
         this.matchingService = matchingService;
+        this.notificationService = notificationService;
     }
 
     @GetMapping
@@ -77,7 +83,6 @@ public class DashboardController {
                        s.amount_text AS amountText,
                        s.application_status AS applicationStatus,
                        s.application_deadline AS applicationDeadline,
-                       DATEDIFF(s.application_deadline, CURDATE()) AS daysRemaining,
                        s.application_url AS applicationUrl,
                        s.info_url AS infoUrl,
                        ss.saved_at AS savedAt
@@ -86,6 +91,18 @@ public class DashboardController {
                 WHERE ss.user_id = :userId
                 ORDER BY ss.saved_at DESC
                 """, userParam);
+
+        LocalDate today = notificationService.todayInAppZone();
+        for (Map<String, Object> row : saved) {
+            LocalDate deadline = toLocalDate(row.get("applicationDeadline"));
+            if (deadline == null) {
+                row.put("applicationDeadline", null);
+                row.put("daysRemaining", null);
+            } else {
+                row.put("applicationDeadline", deadline.toString());
+                row.put("daysRemaining", ChronoUnit.DAYS.between(today, deadline));
+            }
+        }
         response.put("savedScholarships", saved);
 
         Set<Integer> savedIds = saved.stream()
@@ -96,10 +113,10 @@ public class DashboardController {
         List<Map<String, Object>> savedDeadlines = saved.stream()
                 .filter(row -> row.get("applicationDeadline") != null
                         && row.get("daysRemaining") instanceof Number n
-                        && n.intValue() >= 0)
-                .sorted((a, b) -> Integer.compare(
-                        ((Number) a.get("daysRemaining")).intValue(),
-                        ((Number) b.get("daysRemaining")).intValue()))
+                        && n.longValue() >= 0)
+                .sorted((a, b) -> Long.compare(
+                        ((Number) a.get("daysRemaining")).longValue(),
+                        ((Number) b.get("daysRemaining")).longValue()))
                 .toList();
         response.put("savedDeadlines", savedDeadlines);
 
@@ -128,7 +145,8 @@ public class DashboardController {
                     .toList();
             matchingCount = relevant.size();
 
-            String levelName = String.valueOf(student.getOrDefault("educationLevelName", ""));
+            Object lvlObj = student.get("educationLevelName");
+            String levelName = lvlObj == null ? "" : lvlObj.toString();
             recommendations = relevant.stream().limit(6).map(r -> {
                 Map<String, Object> card = new LinkedHashMap<>();
                 card.put("id", r.getId());
@@ -136,7 +154,8 @@ public class DashboardController {
                 card.put("providerName", r.getProviderName());
                 card.put("benefitText", r.getBenefitText());
                 card.put("amountText", r.getAmountText());
-                card.put("applicationDeadline", r.getApplicationDeadline());
+                card.put("applicationDeadline", r.getApplicationDeadline() != null
+                        ? r.getApplicationDeadline().toString() : null);
                 card.put("educationLevelName", levelName);
                 card.put("matchStatus", r.getMatchStatus());
                 card.put("reasons", r.getReasons());
@@ -157,6 +176,20 @@ public class DashboardController {
         response.put("summary", summary);
 
         return response;
+    }
+
+    private LocalDate toLocalDate(Object value) {
+        if (value instanceof java.sql.Date date) return date.toLocalDate();
+        if (value instanceof java.sql.Timestamp ts) return ts.toLocalDateTime().toLocalDate();
+        if (value instanceof LocalDate ld) return ld;
+        if (value != null) {
+            try {
+                return LocalDate.parse(value.toString().substring(0, 10));
+            } catch (Exception ignored) {
+                return null;
+            }
+        }
+        return null;
     }
 
     private User requireUser(HttpServletRequest request) {
